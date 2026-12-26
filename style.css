@@ -1,18 +1,18 @@
 :root { color-scheme: dark; --accent: #00f3ff; }
 body { font: 16px/1.6 monospace; max-width: 44rem; margin: auto; padding: 1rem;
-  color: #00f3ff; background: #0b0f19; min-height: 100vh; }
+  color: #00f3ff; background: #060913; min-height: 100vh; }
 h1 { color: var(--accent); margin: .5rem auto 1.5rem; width: 6rem; height: 6rem; border: 1px solid rgba(0, 243, 255, 0.3);
   border-radius: 12px; display: grid; place-items: center; letter-spacing: .15em; text-shadow: 0 0 12px var(--accent);
-  box-shadow: 0 0 15px rgba(0, 243, 255, 0.2); backdrop-filter: blur(10px); animation: pulse 3s ease-in-out infinite; will-change: box-shadow; }
-@keyframes pulse { 50% { box-shadow: 0 0 5px rgba(0, 243, 255, 0.2); } }
+  box-shadow: 0 0 20px rgba(0, 243, 255, 0.25); backdrop-filter: blur(10px); animation: pulse 3s ease-in-out infinite; will-change: box-shadow; }
+@keyframes pulse { 50% { box-shadow: 0 0 8px rgba(0, 243, 255, 0.15); } }
 @media (prefers-reduced-motion: reduce) { h1 { animation: none; } }
 #log { min-height: 8rem; }
 #log p { margin: .5rem 0; white-space: pre-wrap; border-left: 2px solid var(--accent); padding-left: .75rem; content-visibility: auto; }
-input, button { font: inherit; padding: .55rem .8rem; color: inherit; background: #0b0f19;
+input, button { font: inherit; padding: .55rem .8rem; color: inherit; background: #090e1c;
   border: 1px solid rgba(0, 243, 255, 0.3); border-radius: 12px; backdrop-filter: blur(10px); }
 input:focus, button:focus-visible { outline: 2px solid var(--accent); }
 button { cursor: pointer; }
-button:hover { box-shadow: 0 0 15px rgba(0, 243, 255, 0.2); }
+button:hover { box-shadow: 0 0 20px rgba(0, 243, 255, 0.3); }
 #text { width: 70%; }
-pre { max-height: 20rem; overflow: auto; border: 1px solid rgba(0, 243, 255, 0.3); border-radius: 12px; backdrop-filter: blur(10px); padding: .5rem; }
+pre { max-height: 20rem; overflow: auto; border: 1px solid rgba(0, 243, 255, 0.3); border-radius: 12px; backdrop-filter: blur(10px); padding: .5rem; background: #090e1c; }
 #lock input { display: block; width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
