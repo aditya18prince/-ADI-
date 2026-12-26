@@ -14,12 +14,12 @@ body{display:flex;height:100vh;margin:0;font-family:sans-serif;background:#1e1e1
 #app{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:20px}
 #log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;margin-bottom:15px;padding-right:10px}
 #log p{max-width:75%;padding:10px 14px;border-radius:12px;margin:0;line-height:1.4;word-break:break-word}
-#log p:has-text(You:), #log p[data-sender="user"]{align-self:flex-end;background:#2b5278;color:#fff}
-#log p:not(:has-text(You:)){align-self:flex-start;background:#333;color:#f0f0f0}
+#log p[data-sender="user"]{align-self:flex-end;background:#2b5278;color:#fff}
+#log p:not([data-sender="user"]){align-self:flex-start;background:#333;color:#f0f0f0}
 #input-row{display:flex;gap:10px;align-items:center}
 #text{flex:1;padding:10px;border-radius:4px;border:1px solid #444;background:#2d2d2d;color:#fff}
-#send, #mic-btn{padding:10px 16px;background:#0e639c;color:#fff;border:none;border-radius:4px;cursor:pointer}
-#send:hover, #mic-btn:hover{background:#1177bb}
+#send{padding:10px 16px;background:#0e639c;color:#fff;border:none;border-radius:4px;cursor:pointer}
+#send:hover{background:#1177bb}
 #review{background:#252526;padding:15px;border-radius:6px;border:1px solid #444;margin-bottom:10px}
 #code{max-height:200px;overflow-y:auto;background:#1e1e1e;padding:10px;border-radius:4px;font-family:monospace}
 </style>
@@ -56,7 +56,6 @@ body{display:flex;height:100vh;margin:0;font-family:sans-serif;background:#1e1e1
 </div>
 <div id="input-row">
   <input id="text" placeholder="Talk to ADI"> 
-  <button id="mic-btn" title="Voice Input">🎤</button>
   <button id="send">Send</button>
 </div>
 </main>
@@ -335,24 +334,6 @@ $("send").onclick = () => {
 $("text").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
 $("yes").onclick = () => approve().catch(e => show("ADI: " + e.message));
 $("no").onclick = () => { $("review").hidden = true; show("ADI: Rejected. Nothing changed."); };
-
-const micBtn = $("mic-btn");
-if (window.SpeechRecognition || window.webkitSpeechRecognition) {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const recognition = new SpeechRecognition();
-  recognition.continuous = false;
-  recognition.interimResults = false;
-  micBtn.onclick = () => {
-    try { recognition.start(); } catch {}
-  };
-  recognition.onresult = (event) => {
-    const speechResult = event.results[0][0].transcript;
-    $("text").value = speechResult;
-    $("send").click();
-  };
-} else {
-  micBtn.style.display = "none";
-}
 
 // Stay logged in on this device until Log out
 const out = document.createElement("button");
