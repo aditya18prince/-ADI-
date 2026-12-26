@@ -110,7 +110,7 @@ async function lockKey(user, pass, salt) {
 async function createLogin() {
   const pass = $("pass").value;
   const gem = $("gem").value.trim(), git = $("git").value.trim();
-  if (pass.length < 20 || !gem || !git) throw new Error("Fill all three boxes. The password needs 20 characters or more.");
+  if (pass.length < 6 || !gem || !git) throw new Error("Fill all three boxes. The password needs 6 characters or more.");
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const locked = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await lockKey("admin", pass, salt),
