@@ -161,6 +161,142 @@
     return false;
   });
 
+  // Multi-file workspace & simultaneous code editing feature handler
+  window.ADI.addHandler(function(text) {
+    const lower = text.toLowerCase();
+    if (lower.includes('workspace') || lower.includes('project') || lower.includes('multi-file') || lower.includes('editor')) {
+      const workspace = document.getElementById('adi-workspace-panel');
+      if (workspace) {
+        workspace.style.display = workspace.style.display === 'none' ? 'flex' : 'none';
+        window.ADI.say('Toggled ADI Multi-File Workspace.');
+      } else {
+        createWorkspacePanel();
+        window.ADI.say('Opened ADI Multi-File Workspace.');
+      }
+      return true;
+    }
+    return false;
+  });
+
+  // Workspace mock state
+  const adiFiles = {
+    'index.js': '// Main entry point\nconsole.log("ADI Workspace Active");',
+    'styles.css': '/* Main styles */\nbody { background: #121212; color: #fff; }',
+    'config.json': '{\n  "version": "1.0.0",\n  "secureMode": true\n}'
+  };
+  let currentActiveFile = 'index.js';
+
+  function createWorkspacePanel() {
+    const panel = document.createElement('div');
+    panel.id = 'adi-workspace-panel';
+    panel.style.cssText = 'position:fixed;top:60px;left:60px;width:720px;height:450px;background:#1e1e1e;color:#fff;border-radius:10px;z-index:10006;font-family:sans-serif;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:flex;flex-direction:column;overflow:hidden;border:1px solid #444;';
+
+    // Header
+    const header = document.createElement('div');
+    header.style.cssText = 'background:#007bff;padding:10px 15px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;';
+    header.innerHTML = '<span>ADI Multi-File Workspace & Simultaneous Editor</span>';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = '×';
+    closeBtn.style.cssText = 'background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer;';
+    closeBtn.onclick = () => { panel.style.display = 'none'; };
+    header.appendChild(closeBtn);
+    panel.appendChild(header);
+
+    // Body container: Sidebar + Editor area
+    const bodyContainer = document.createElement('div');
+    bodyContainer.style.cssText = 'display:flex;flex:1;overflow:hidden;';
+
+    // File Sidebar
+    const sidebar = document.createElement('div');
+    sidebar.style.cssText = 'width:200px;background:#252526;border-right:1px solid #333;display:flex;flex-direction:column;';
+    
+    const sidebarTitle = document.createElement('div');
+    sidebarTitle.style.cssText = 'padding:10px;font-size:12px;color:#aaa;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #333;display:flex;justify-content:space-between;align-items:center;';
+    sidebarTitle.innerHTML = '<span>Project Files</span>';
+    
+    const addFileBtn = document.createElement('button');
+    addFileBtn.textContent = '+';
+    addFileBtn.style.cssText = 'background:#007bff;border:none;color:#fff;width:20px;height:20px;border-radius:3px;cursor:pointer;font-weight:bold;';
+    addFileBtn.title = 'Add new file';
+    sidebarTitle.appendChild(addFileBtn);
+    sidebar.appendChild(sidebarTitle);
+
+    const fileListContainer = document.createElement('div');
+    fileListContainer.style.cssText = 'flex:1;overflow-y:auto;';
+    sidebar.appendChild(fileListContainer);
+
+    bodyContainer.appendChild(sidebar);
+
+    // Editor Area
+    const editorArea = document.createElement('div');
+    editorArea.style.cssText = 'flex:1;display:flex;flex-direction:column;background:#1e1e1e;';
+
+    const editorTabs = document.createElement('div');
+    editorTabs.style.cssText = 'background:#2d2d2d;height:35px;display:flex;align-items:center;padding-left:10px;border-bottom:1px solid #333;';
+    editorArea.appendChild(editorTabs);
+
+    const codeTextarea = document.createElement('textarea');
+    codeTextarea.style.cssText = 'flex:1;background:#1e1e1e;color:#d4d4d4;border:none;padding:15px;font-family:monospace;font-size:13px;resize:none;outline:none;line-height:1.5;';
+    editorArea.appendChild(codeTextarea);
+
+    bodyContainer.appendChild(editorArea);
+    panel.appendChild(bodyContainer);
+    document.body.appendChild(panel);
+
+    // Render logic functions
+    function renderFiles() {
+      fileListContainer.innerHTML = '';
+      editorTabs.innerHTML = '';
+
+      Object.keys(adiFiles).forEach(filename => {
+        // Sidebar item
+        const item = document.createElement('div');
+        item.style.cssText = `padding:10px 15px;font-size:13px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2a2a2a;${filename === currentActiveFile ? 'background:#37373d;color:#fff;font-weight:bold;' : 'color:#ccc;'}`;
+        item.innerHTML = `<span>${filename}</span>`;
+        item.onclick = () => {
+          currentActiveFile = filename;
+          renderFiles();
+        };
+        fileListContainer.appendChild(item);
+
+        // Top tab
+        const tab = document.createElement('div');
+        tab.style.cssText = `padding:0 15px;height:100%;display:flex;align-items:center;font-size:12px;cursor:pointer;border-right:1px solid #333;${filename === currentActiveFile ? 'background:#1e1e1e;color:#fff;border-top:2px solid #007bff;' : 'background:#2d2d2d;color:#888;'}`;
+        tab.innerHTML = `<span>${filename}</span>`;
+        tab.onclick = () => {
+          currentActiveFile = filename;
+          renderFiles();
+        };
+        editorTabs.appendChild(tab);
+      });
+
+      codeTextarea.value = adiFiles[currentActiveFile] || '';
+    }
+
+    // Save changes concurrently as user types
+    codeTextarea.oninput = function() {
+      adiFiles[currentActiveFile] = codeTextarea.value;
+    };
+
+    addFileBtn.onclick = function() {
+      const newName = prompt('Enter new filename (e.g., script.js):');
+      if (newName && newName.trim() !== '') {
+        const cleanName = newName.trim();
+        if (!adiFiles[cleanName]) {
+          adiFiles[cleanName] = '// New file content';
+          currentActiveFile = cleanName;
+          renderFiles();
+          window.ADI.say(`Created file ${cleanName}.`);
+        } else {
+          window.ADI.say('File already exists.');
+        }
+      }
+    };
+
+    renderFiles();
+  }
+
   // Live status panel and memory viewer interface feature handler
   window.ADI.addHandler(function(text) {
     const lower = text.toLowerCase();
