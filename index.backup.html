@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADI</title>
+<style>
+  :root { color-scheme: light dark; --accent: #0f766e; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: auto; padding: 1rem; }
+  h1 { color: var(--accent); margin: 0; }
+  #log { min-height: 8rem; }
+  #log p { margin: .5rem 0; white-space: pre-wrap; }
+  input, button { font: inherit; padding: .5rem; }
+  #text { width: 70%; }
+  pre { max-height: 20rem; overflow: auto; border: 1px solid var(--accent); padding: .5rem; }
+  #lock input { display: block; width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
+</style>
+</head>
+<body>
+<h1>ADI</h1>
+<div id="lock">
+  <input id="pass" type="password" placeholder="Password">
+  <button id="login">Unlock</button>
+  <p id="msg"></p>
+  <details>
+    <summary>First time, or new keys</summary>
+    <p>Pick a password of 20 characters or more in the box above.</p>
+    <input id="gem" type="password" placeholder="Gemini API key" autocomplete="off">
+    <input id="git" type="password" placeholder="GitHub token" autocomplete="off">
+    <button id="create">Save and unlock</button>
+  </details>
+</div>
+
+<main id="app" hidden>
+<p>Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade (add a skill), edit index.html ..., undo. Private: remember ..., mydata, ask ...</p>
+
+<div id="log"></div>
+<input id="text" placeholder="Talk to ADI"> <button id="send">Send</button>
+
+<div id="review" hidden>
+  <h3>Proposed change: read it, then decide</h3>
+  <pre id="code"></pre>
+  <button id="yes">Approve</button> <button id="no">Reject</button>
+</div>
+
+</main>
+
+<script>
+(() => {
+const MODEL = "gemini-3.5-flash-lite";
+const $ = id => document.getElementById(id);
+const owner = location.hostname.split(".")[0];
+const repo = location.pathname.split("/")[1];
+const api = (name, box = repo) => `https://api.github.com/repos/${owner}/${box}/contents/${name}`;
+let keys = {}; // unlocked keys stay in memory only
+let pending = null;
+
+// Features added later plug in here
+window.ADI = {
+  handlers: [],
+  addHandler(fn) { this.handlers.push(fn); },
+  say(msg) { show("ADI: " + msg); },
+  run: command
+};
+
+function show(msg) {
+  const p = document.createElement("p");
+  p.textContent = msg;
+  $(keys.gem && !$("app").hidden ? "log" : "msg").append(p);
+}
+
+async function askAI(prompt) {
+  if (!keys.gem) throw new Error("Please log in first.");
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": keys.gem },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error.message);
+  return data.candidates[0].content.parts.map(p => p.text || "").join("");
+}
+
+const toB64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
+const fromB64 = text => Uint8Array.from(atob(text.replace(/\n/g, "")), c => c.charCodeAt(0));
+
+async function readFile(name, box) {
+  const res = await fetch(api(encodeURI(name), box), { cache: "no-store", headers: { Authorization: "Bearer " + keys.git } });
+  if (res.status === 404) return { code: "", sha: undefined };
+  if (!res.ok) throw new Error("GitHub says " + res.status + ". Check your token.");
+  const data = await res.json();
+  return { code: new TextDecoder().decode(fromB64(data.content)), sha: data.sha };
+}
+
+async function writeFile(name, text, sha, message, box) {
+  const res = await fetch(api(encodeURI(name), box), {
+    method: "PUT",
+    headers: { Authorization: "Bearer " + keys.git },
+    body: JSON.stringify({ message, content: toB64(new TextEncoder().encode(text)), sha })
+  });
+  if (!res.ok) throw new Error("Could not save: GitHub says " + res.status);
+}
+
+async function lockKey(user, pass, salt) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(user + "\n" + pass), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+
+async function createLogin() {
+  const pass = $("pass").value;
+  const gem = $("gem").value.trim(), git = $("git").value.trim();
+  if (pass.length < 20 || !gem || !git) throw new Error("Fill all three boxes. The password needs 20 characters or more.");
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const locked = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await lockKey("admin", pass, salt),
+    new TextEncoder().encode(JSON.stringify({ gem, git })));
+  keys = { gem, git };
+  const old = await readFile("vault.json");
+  await writeFile("vault.json", JSON.stringify({ v: 2, salt: toB64(salt), iv: toB64(iv), data: toB64(new Uint8Array(locked)) }), old.sha, "ADI: save locked keys");
+  done("Password created. On other devices, wait 2 minutes, then unlock.");
+}
+
+async function login() {
+  const res = await fetch("vault.json?v=" + Date.now());
+  const v = res.ok ? await res.json() : {};
+  if (v.v !== 2) throw new Error("No password set yet. Open 'First time, or new keys'.");
+  try {
+    const key = await lockKey("admin", $("pass").value, fromB64(v.salt));
+    const open = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(v.iv) }, key, fromB64(v.data));
+    keys = JSON.parse(new TextDecoder().decode(open));
+  } catch { throw new Error("Wrong password."); }
+  done("Unlocked.");
+}
+
+function done(message) {
+  for (const id of ["pass", "gem", "git"]) $(id).value = "";
+  $("lock").hidden = true;
+  $("app").hidden = false;
+  if (!document.getElementById("extra")) {
+    const extra = document.createElement("script");
+    extra.id = "extra";
+    extra.src = "features.js?v=" + Date.now();
+    document.body.append(extra);
+  }
+  try { localStorage.removeItem("gem"); localStorage.removeItem("git"); } catch {}
+  show("ADI: " + message);
+}
+
+async function propose(name, request) {
+  if (!keys.git) throw new Error("Log in first.");
+  if (!/^[\w\-./]+$/.test(name) || name.includes("..")) throw new Error("Use a simple file name, like notes.txt");
+  if (["vault.json", "index.backup.html"].includes(name.toLowerCase())) throw new Error(name + " is protected, so you don't get locked out.");
+  show("ADI: Writing " + name + "...");
+  const old = await readFile(name);
+  const rules = name === "features.js"
+    ? `It is the plug-in file of a browser assistant called ADI. It can use ADI.addHandler(fn), where fn(text) returns true if it handled the command, ADI.say(message) and ADI.run(text). Keep all existing features. Never read stored data, passwords or keys, and never send them anywhere.`
+    : name === "index.html"
+    ? "This is ADI itself. Make the smallest change possible. Keep the password lock, encryption, approval step, private data commands and undo exactly working. Never add new websites or send keys or data anywhere."
+    : "";
+  let code = await askAI(`Write the complete content of the file "${name}". ${rules}
+Return ONLY the file content, no explanation.
+
+Current content:
+${old.code}
+
+Request: ${request}`);
+  code = code.replace(/^\s*```\w*\n|\n```\s*$/g, "");
+  if (name.endsWith(".js")) new Function(code); // checks for typing errors without running it
+  let warning = "";
+  if (name === "index.html") {
+    const needed = ["</html>", "function login", "function approve", "function undo", "vault.json"];
+    if (needed.some(part => !code.includes(part))) throw new Error("The new index.html is incomplete, so I blocked it. Try a smaller change.");
+    for (const [, script] of code.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(script);
+    const sites = text => text.match(/https?:\/\/[^\s"'`/]+/g) || [];
+    const added = sites(code).filter(site => !sites(old.code).includes(site));
+    if (added.length) warning = "WARNING, new website in this code, reject if unsure: " + added.join(", ") + "\n\n";
+  }
+  pending = { name, code, sha: old.sha, old: old.code, request };
+  $("code").textContent = warning + "File: " + name + "\n\n" + code;
+  $("review").hidden = false;
+}
+
+async function listFiles() {
+  if (!keys.git) throw new Error("Log in first.");
+  const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/main?recursive=1`,
+    { cache: "no-store", headers: { Authorization: "Bearer " + keys.git } });
+  if (!res.ok) throw new Error("GitHub says " + res.status);
+  const data = await res.json();
+  ADI.say("Files:\n" + data.tree.filter(f => f.type === "blob").map(f => f.path).join("\n"));
+}
+
+async function undo() {
+  const backup = await readFile("index.backup.html");
+  if (!backup.sha) throw new Error("There is no backup yet.");
+  const now = await readFile("index.html");
+  await writeFile("index.html", backup.code, now.sha, "ADI: undo");
+  ADI.say("Restored the last backup. Wait 2 minutes, then refresh.");
+}
+
+async function approve() {
+  if (pending.name === "index.html") {
+    const backup = await readFile("index.backup.html");
+    await writeFile("index.backup.html", pending.old, backup.sha, "ADI: backup");
+  }
+  await writeFile(pending.name, pending.code, pending.sha, "ADI: " + pending.request);
+  $("review").hidden = true;
+  show("ADI: Saved " + pending.name + "! The website updates in 1 or 2 minutes.");
+}
+
+async function privateData(word, text) {
+  if (!keys.git) throw new Error("That is private. Please log in first.");
+  const file = await readFile("data.txt", "adi-private");
+  if (word === "remember") {
+    const all = (file.code ? file.code + "\n" : "") + text;
+    await writeFile("data.txt", all, file.sha, "ADI: remember", "adi-private");
+    return ADI.say("Saved privately.");
+  }
+  if (word === "mydata") return ADI.say(file.code || "Nothing saved yet.");
+  ADI.say(await askAI(`Answer briefly using only these private notes.\nNotes:\n${file.code}\n\nQuestion: ${text}`));
+}
+
+async function command(text) {
+  show("You: " + text);
+  try {
+    const [first, name, ...rest] = text.trim().split(/\s+/);
+    const word = first.toLowerCase();
+    if (word === "mydata" && !name) return await privateData(word);
+    if ((word === "remember" || word === "ask") && name) return await privateData(word, text.trim().slice(word.length).trim());
+    if (word === "upgrade") return await propose("features.js", text.trim().slice(8));
+    if (word === "undo" && !name) return await undo();
+    if (word === "files" && !name) return await listFiles();
+    if (word === "read" && name && !rest.length) {
+      if (!keys.git) throw new Error("Log in first.");
+      const file = await readFile(name);
+      return ADI.say(file.sha ? file.code : "No file called " + name);
+    }
+    if ((word === "create" || word === "edit") && name && name.includes(".")) return await propose(name, rest.join(" ") || "Create a sensible starting file");
+    if (ADI.handlers.some(fn => fn(text))) return;
+    ADI.say(await askAI("You are ADI, a friendly assistant. Reply briefly to: " + text));
+  } catch (e) {
+    show("ADI: Something went wrong. " + e.message);
+  }
+}
+
+$("login").onclick = () => login().catch(e => show("ADI: " + e.message));
+$("create").onclick = () => createLogin().catch(e => show("ADI: " + e.message));
+$("text").autocomplete = "off";
+$("pass").onkeydown = e => { if (e.key === "Enter") $("login").click(); };
+$("send").onclick = () => {
+  const t = $("text").value.trim();
+  $("text").value = "";
+  if (t) command(t);
+};
+$("text").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
+$("yes").onclick = () => approve().catch(e => show("ADI: " + e.message));
+$("no").onclick = () => { $("review").hidden = true; show("ADI: Rejected. Nothing changed."); };
+
+})();
+</script>
+</body>
+</html>
