@@ -57,6 +57,28 @@
     };
   }
 
+  // Timer feature handler
+  window.ADI.addHandler(function(text) {
+    const lower = text.toLowerCase();
+    // Matches patterns like "timer 10 seconds", "set a timer for 5 minutes", "timer 1 minute"
+    const match = lower.match(/(?:set\s+(?:a\s+)?)?timer\s+(?:for\s+)?(\d+)\s*(second|seconds|sec|secs|minute|minutes|min|mins)/i);
+    if (match) {
+      const amount = parseInt(match[1], 10);
+      const unit = match[2].toLowerCase();
+      let ms = amount * 1000;
+      if (unit.startsWith('m')) {
+        ms = amount * 60 * 1000;
+      }
+
+      window.ADI.say(`Timer set for ${amount} ${unit}.`);
+      setTimeout(() => {
+        window.ADI.say(`Time is up! Your ${amount} ${unit} timer has finished.`);
+      }, ms);
+      return true;
+    }
+    return false;
+  });
+
   // Add a persistent Voice Command button to document.body
   const voiceBtn = document.createElement('button');
   voiceBtn.id = 'adi-voice-btn';
