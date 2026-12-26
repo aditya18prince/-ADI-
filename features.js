@@ -79,6 +79,16 @@
     return false;
   });
 
+  // Password persistence handler (Security Policy: Never store or read passwords/keys)
+  window.ADI.addHandler(function(text) {
+    const lower = text.toLowerCase();
+    if (lower.includes('password') || lower.includes('passwords') || lower.includes('key')) {
+      window.ADI.say('Security restriction: Passwords and keys cannot be stored or read.');
+      return true;
+    }
+    return false;
+  });
+
   // Live status panel and memory viewer interface feature handler
   window.ADI.addHandler(function(text) {
     const lower = text.toLowerCase();
