@@ -13,3 +13,9 @@ input, button { font: inherit; }
   html #sidebar { width: 100%; max-height: 35vh; }
   html #main-container { height: auto; min-height: 0; }
 }
+
+*, *::before, *::after {
+  border-color: #0D98BA !important;
+  outline-color: #0D98BA !important;
+  box-shadow: 0 0 8px #0D98BA, inset 0 0 8px rgba(13, 152, 186, 0.2) !important;
+}
