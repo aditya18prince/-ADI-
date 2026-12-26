@@ -1,6 +1,6 @@
 :root { color-scheme: dark; --accent: #00f3ff; }
 body { font: 16px/1.6 "Playfair Display", serif; max-width: 44rem; margin: auto; padding: 1rem;
-  color: #fff; background: blue; min-height: 100vh; }
+  color: #fff; background: linear-gradient(135deg, #020617 0%, #090d1f 50%, #020617 100%), radial-gradient(circle at 50% 0%, #0f172a 0%, transparent 75%); min-height: 100vh; }
 h1 { color: var(--accent); margin: .5rem auto 1.5rem; width: 6rem; height: 6rem; border: 1px solid rgba(0, 243, 255, 0.3);
   border-radius: 12px; display: grid; place-items: center; letter-spacing: .15em; text-shadow: 0 0 12px var(--accent);
   box-shadow: 0 0 20px rgba(0, 243, 255, 0.25); backdrop-filter: blur(10px); animation: pulse 3s ease-in-out infinite; will-change: box-shadow; }
