@@ -89,18 +89,16 @@ let pending = null;
 window.ADI = {
   handlers: [],
   addHandler(fn) { this.handlers.push(fn); },
-  say(msg) { show("ADI: " + msg); },
+  say(msg) { show(msg); },
   run: command
 };
 
-function show(msg) {
+function show(msg, isUser = false) {
   const p = document.createElement("p");
-  if (msg.startsWith("You: ")) {
+  if (isUser) {
     p.setAttribute("data-sender", "user");
-    p.textContent = msg;
-  } else {
-    p.textContent = msg;
   }
+  p.textContent = msg;
   const targetLog = $("log");
   targetLog.append(p);
   targetLog.scrollTop = targetLog.scrollHeight;
@@ -189,14 +187,14 @@ function done(message) {
     document.body.append(extra);
   }
   try { localStorage.removeItem("gem"); localStorage.removeItem("git"); } catch {}
-  show("ADI: " + message);
+  show(message);
 }
 
 async function propose(name, request) {
   if (!keys.git) throw new Error("Log in first.");
   if (!/^[\w\-./]+$/.test(name) || name.includes("..")) throw new Error("Use a simple file name, like notes.txt");
   if (["vault.json", "index.backup.html"].includes(name.toLowerCase())) throw new Error(name + " is protected, so you don't get locked out.");
-  show("ADI: Writing " + name + "...");
+  show("Writing " + name + "...");
   const old = await readFile(name);
   const rules = name === "features.js"
     ? `It is the plug-in file of a browser assistant called ADI. It can use ADI.addHandler(fn), where fn(text) returns true if it handled the command, ADI.say(message) and ADI.run(text). Keep all existing features. Never read stored data, passwords or keys, and never send them anywhere.`
@@ -237,7 +235,7 @@ async function listFiles() {
 
 async function improve() {
   if (!keys.git) throw new Error("Log in first.");
-  show("ADI: Analyzing code for improvements...");
+  show("Analyzing code for improvements...");
   const indexFile = await readFile("index.html");
   const featuresFile = await readFile("features.js");
   const analysis = await askAI(`Analyze the following code files of ADI (index.html and features.js) and suggest 3 small, concrete improvements without changing anything. Be clear and concise.
@@ -266,7 +264,7 @@ async function approve() {
   await writeFile(pending.name, pending.code, pending.sha, "ADI: " + pending.request, pending.box);
   if (pending.box) ADI.history = [];
   $("review").hidden = true;
-  show("ADI: Saved " + pending.name + "! The website updates in 1 or 2 minutes.");
+  show("Saved " + pending.name + "! The website updates in 1 or 2 minutes.");
 }
 
 async function privateData(word, text) {
@@ -292,7 +290,7 @@ async function privateData(word, text) {
 }
 
 async function command(text) {
-  show("You: " + text);
+  show(text, true);
   try {
     const [first, name, ...rest] = text.trim().split(/\s+/);
     const word = first.toLowerCase();
@@ -332,12 +330,12 @@ Otherwise answer properly in plain text without markdown symbols like ### or **,
     const [file, ...change] = detail.split(" ");
     await propose(file, change.join(" "));
   } catch (e) {
-    show("ADI: Something went wrong. " + e.message);
+    show("Something went wrong. " + e.message);
   }
 }
 
-$("login").onclick = () => login().catch(e => show("ADI: " + e.message));
-$("create").onclick = () => createLogin().catch(e => show("ADI: " + e.message));
+$("login").onclick = () => login().catch(e => show(e.message));
+$("create").onclick = () => createLogin().catch(e => show(e.message));
 $("text").autocomplete = "off";
 $("pass").onkeydown = e => { if (e.key === "Enter") $("login").click(); };
 $("send").onclick = () => {
@@ -346,8 +344,8 @@ $("send").onclick = () => {
   if (t) command(t);
 };
 $("text").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
-$("yes").onclick = () => approve().catch(e => show("ADI: " + e.message));
-$("no").onclick = () => { $("review").hidden = true; show("ADI: Rejected. Nothing changed."); };
+$("yes").onclick = () => approve().catch(e => show(e.message));
+$("no").onclick = () => { $("review").hidden = true; show("Rejected. Nothing changed."); };
 
 // Stay logged in on this device until Log out
 const out = document.createElement("button");
