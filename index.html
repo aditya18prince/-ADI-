@@ -18,7 +18,7 @@
 </head>
 <body>
 <h1>ADI</h1>
-<p>Type a command. To add a skill, start with "upgrade", like: upgrade enable voice commands</p>
+<p>Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade (add a skill)</p>
 
 <details open>
   <summary>Admin login</summary>
@@ -80,7 +80,7 @@ const toB64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(
 const fromB64 = text => Uint8Array.from(atob(text.replace(/\n/g, "")), c => c.charCodeAt(0));
 
 async function readFile(name) {
-  const res = await fetch(api(name), { cache: "no-store", headers: { Authorization: "Bearer " + keys.git } });
+  const res = await fetch(api(encodeURI(name)), { cache: "no-store", headers: { Authorization: "Bearer " + keys.git } });
   if (res.status === 404) return { code: "", sha: undefined };
   if (!res.ok) throw new Error("GitHub says " + res.status + ". Check your token.");
   const data = await res.json();
@@ -88,7 +88,7 @@ async function readFile(name) {
 }
 
 async function writeFile(name, text, sha, message) {
-  const res = await fetch(api(name), {
+  const res = await fetch(api(encodeURI(name)), {
     method: "PUT",
     headers: { Authorization: "Bearer " + keys.git },
     body: JSON.stringify({ message, content: toB64(new TextEncoder().encode(text)), sha })
@@ -135,39 +135,57 @@ function done(message) {
   show("ADI: " + message);
 }
 
-async function upgrade(request) {
-  show("ADI: Writing the code...");
-  if (!keys.git) throw new Error("Only the logged-in admin can upgrade me.");
-  const old = await readFile("features.js");
-  let code = await askAI(
-`You maintain features.js for a browser assistant called ADI, hosted on GitHub Pages.
-It can use: ADI.addHandler(fn) where fn(text) returns true if it handled the command;
-ADI.say(message) to reply; ADI.run(text) to run a command.
-You may add buttons to document.body. Use plain JavaScript only.
-Never read localStorage or send keys anywhere.
-Keep all existing features. Return ONLY the complete new file, no explanation.
+async function propose(name, request) {
+  if (!keys.git) throw new Error("Log in first.");
+  if (!/^[\w\-./]+$/.test(name) || name.includes("..")) throw new Error("Use a simple file name, like notes.txt");
+  if (["index.html", "vault.json"].includes(name.toLowerCase())) throw new Error(name + " is protected, so you don't get locked out.");
+  show("ADI: Writing " + name + "...");
+  const old = await readFile(name);
+  const rules = name === "features.js"
+    ? `It is the plug-in file of a browser assistant called ADI. It can use ADI.addHandler(fn), where fn(text) returns true if it handled the command, ADI.say(message) and ADI.run(text). Keep all existing features. Never read stored data, passwords or keys, and never send them anywhere.`
+    : "";
+  let code = await askAI(`Write the complete content of the file "${name}". ${rules}
+Return ONLY the file content, no explanation.
 
-Current file:
+Current content:
 ${old.code}
 
 Request: ${request}`);
   code = code.replace(/^\s*```\w*\n|\n```\s*$/g, "");
-  new Function(code); // checks for typing errors without running it
-  pending = { code, sha: old.sha, request };
-  $("code").textContent = code;
+  if (name.endsWith(".js")) new Function(code); // checks for typing errors without running it
+  pending = { name, code, sha: old.sha, request };
+  $("code").textContent = "File: " + name + "\n\n" + code;
   $("review").hidden = false;
 }
 
+async function listFiles() {
+  if (!keys.git) throw new Error("Log in first.");
+  const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/main?recursive=1`,
+    { cache: "no-store", headers: { Authorization: "Bearer " + keys.git } });
+  if (!res.ok) throw new Error("GitHub says " + res.status);
+  const data = await res.json();
+  ADI.say("Files:\n" + data.tree.filter(f => f.type === "blob").map(f => f.path).join("\n"));
+}
+
 async function approve() {
-  await writeFile("features.js", pending.code, pending.sha, "ADI: " + pending.request);
+  await writeFile(pending.name, pending.code, pending.sha, "ADI: " + pending.request);
   $("review").hidden = true;
-  show("ADI: Saved! Wait 1 or 2 minutes, then refresh the page and log in.");
+  show("ADI: Saved " + pending.name + "! The website updates in 1 or 2 minutes.");
 }
 
 async function command(text) {
   show("You: " + text);
   try {
-    if (text.toLowerCase().startsWith("upgrade ")) return await upgrade(text.slice(8));
+    const [first, name, ...rest] = text.trim().split(/\s+/);
+    const word = first.toLowerCase();
+    if (word === "upgrade") return await propose("features.js", text.trim().slice(8));
+    if (word === "files" && !name) return await listFiles();
+    if (word === "read" && name && !rest.length) {
+      if (!keys.git) throw new Error("Log in first.");
+      const file = await readFile(name);
+      return ADI.say(file.sha ? file.code : "No file called " + name);
+    }
+    if ((word === "create" || word === "edit") && name && name.includes(".")) return await propose(name, rest.join(" ") || "Create a sensible starting file");
     if (ADI.handlers.some(fn => fn(text))) return;
     ADI.say(await askAI("You are ADI, a friendly assistant. Reply briefly to: " + text));
   } catch (e) {
