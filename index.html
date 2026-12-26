@@ -41,7 +41,7 @@
 </div>
 
 <main id="app" hidden>
-<p>Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade (add a skill), edit index.html ..., undo. Private: remember ..., mydata, ask ..., forget exam</p>
+<p>Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade (add a skill), improve, edit index.html ..., undo. Private: remember ..., mydata, ask ..., forget exam</p>
 
 <div id="log"></div>
 <input id="text" placeholder="Talk to ADI"> <button id="send">Send</button>
@@ -203,6 +203,21 @@ async function listFiles() {
   ADI.say("Files:\n" + data.tree.filter(f => f.type === "blob").map(f => f.path).join("\n"));
 }
 
+async function improve() {
+  if (!keys.git) throw new Error("Log in first.");
+  show("ADI: Analyzing code for improvements...");
+  const indexFile = await readFile("index.html");
+  const featuresFile = await readFile("features.js");
+  const analysis = await askAI(`Analyze the following code files of ADI (index.html and features.js) and suggest 3 small, concrete improvements without changing anything. Be clear and concise.
+
+index.html:
+${indexFile.code}
+
+features.js:
+${featuresFile.code}`);
+  ADI.say(analysis);
+}
+
 async function undo() {
   const backup = await readFile("index.backup.html");
   if (!backup.sha) throw new Error("There is no backup yet.");
@@ -252,6 +267,7 @@ async function command(text) {
     if (word === "mydata" && !name) return await privateData(word);
     if ((word === "remember" || word === "ask" || word === "forget") && name) return await privateData(word, text.trim().slice(word.length).trim());
     if (word === "upgrade") return await propose("features.js", text.trim().slice(8));
+    if (word === "improve" && !name) return await improve();
     if (word === "undo" && !name) return await undo();
     if (word === "files" && !name) return await listFiles();
     if (word === "read" && name && !rest.length) {
@@ -264,7 +280,7 @@ async function command(text) {
     const past = ADI.history || (ADI.history = []);
     const notes = keys.git ? (await readFile("data.txt", "adi-private")).code : "";
     const reply = await askAI(`You are ADI, a sharp, capable personal assistant like Jarvis. Think carefully, give accurate and useful answers, explain in simple words, give detail when the question needs it, and say when you are not sure. You CAN change your own website and files (the user approves each change).
-If the user's latest message asks you to do one of these, reply with ONLY one line:
+If the user's latest message asks you to do one of these, reply with Erfahr: only one line:
 DO: edit index.html <change>   (colours, theme, layout, anything about how you look)
 DO: upgrade <new feature>      (a new skill)
 DO: create <file.ext> <what it should contain>
