@@ -9,10 +9,13 @@
 body{display:flex;height:100vh;margin:0;font-family:sans-serif;background:#1e1e1e;color:#f0f0f0}
 #sidebar{width:220px;background:#252526;border-right:1px solid #333;display:flex;flex-direction:column;justify-content:space-between;padding:20px;box-sizing:border-box}
 #sidebar h1{margin:0 0 20px 0;font-size:1.5rem}
+#quick-actions{margin-top:15px;display:flex;flex-direction:column;gap:8px}
+#quick-actions button{padding:8px;background:#2d2d2d;color:#f0f0f0;border:1px solid #444;border-radius:4px;cursor:pointer;text-align:left}
+#quick-actions button:hover{background:#383838}
 #main-container{flex:1;display:flex;flex-direction:column;height:100vh;overflow:hidden}
 #lock{margin:auto;text-align:center;background:#252526;padding:30px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.5)}
-#app{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:20px}
-#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;margin-bottom:15px;padding-right:10px}
+#app{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:20px;gap:12px;overflow:hidden}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-right:10px}
 #log p{max-width:75%;padding:10px 14px;border-radius:12px;margin:0;line-height:1.4;word-break:break-word}
 #log p[data-sender="user"]{align-self:flex-end;background:#2b5278;color:#fff}
 #log p:not([data-sender="user"]){align-self:flex-start;background:#333;color:#f0f0f0}
@@ -29,6 +32,11 @@ body{display:flex;height:100vh;margin:0;font-family:sans-serif;background:#1e1e1
   <div>
     <h1>ADI</h1>
     <p style="font-size:0.85rem;color:#aaa">Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade, improve, edit index.html ..., undo. Private: remember ..., mydata, ask ..., forget exam</p>
+    <div id="quick-actions">
+      <button onclick="ADI.run('files')">📂 Files</button>
+      <button onclick="ADI.run('improve')">⚡ Improve Code</button>
+      <button onclick="ADI.run('mydata')">🔒 My Private Data</button>
+    </div>
   </div>
   <div id="logout-container" style="margin-top:20px;"></div>
 </div>
