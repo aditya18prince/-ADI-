@@ -5,35 +5,62 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ADI</title>
 <link rel="stylesheet" href="style.css">
+<style>
+body{display:flex;height:100vh;margin:0;font-family:sans-serif;background:#1e1e1e;color:#f0f0f0}
+#sidebar{width:220px;background:#252526;border-right:1px solid #333;display:flex;flex-direction:column;justify-content:space-between;padding:20px;box-sizing:border-box}
+#sidebar h1{margin:0 0 20px 0;font-size:1.5rem}
+#main-container{flex:1;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+#lock{margin:auto;text-align:center;background:#252526;padding:30px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.5)}
+#app{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:20px}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;margin-bottom:15px;padding-right:10px}
+#log p{max-width:75%;padding:10px 14px;border-radius:12px;margin:0;line-height:1.4;word-break:break-word}
+#log p:has-text(You:), #log p[data-sender="user"]{align-self:flex-end;background:#2b5278;color:#fff}
+#log p:not(:has-text(You:)){align-self:flex-start;background:#333;color:#f0f0f0}
+#input-row{display:flex;gap:10px;align-items:center}
+#text{flex:1;padding:10px;border-radius:4px;border:1px solid #444;background:#2d2d2d;color:#fff}
+#send, #mic-btn{padding:10px 16px;background:#0e639c;color:#fff;border:none;border-radius:4px;cursor:pointer}
+#send:hover, #mic-btn:hover{background:#1177bb}
+#review{background:#252526;padding:15px;border-radius:6px;border:1px solid #444;margin-bottom:10px}
+#code{max-height:200px;overflow-y:auto;background:#1e1e1e;padding:10px;border-radius:4px;font-family:monospace}
+</style>
 </head>
 <body>
-<h1>ADI</h1>
+<div id="sidebar" class="sidebar">
+  <div>
+    <h1>ADI</h1>
+    <p style="font-size:0.85rem;color:#aaa">Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade, improve, edit index.html ..., undo. Private: remember ..., mydata, ask ..., forget exam</p>
+  </div>
+  <div id="logout-container"></div>
+</div>
+
+<div id="main-container">
 <div id="lock">
-  <input id="pass" type="password" placeholder="Password">
+  <input id="pass" type="password" placeholder="Password"><br><br>
   <button id="login">Unlock</button>
   <p id="msg"></p>
   <details>
-    <summary>First time, or new keys</summary>
+    <summary>First time, or new keys</summary><br>
     <p>Pick a password of 6 characters or more in the box above.</p>
-    <input id="gem" type="password" placeholder="Gemini API key" autocomplete="off">
-    <input id="git" type="password" placeholder="GitHub token" autocomplete="off">
+    <input id="gem" type="password" placeholder="Gemini API key" autocomplete="off"><br><br>
+    <input id="git" type="password" placeholder="GitHub token" autocomplete="off"><br><br>
     <button id="create">Save and unlock</button>
   </details>
 </div>
 
 <main id="app" hidden>
-<p>Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade (add a skill), improve, edit index.html ..., undo. Private: remember ..., mydata, ask ..., forget exam</p>
-
 <div id="log"></div>
-<input id="text" placeholder="Talk to ADI"> <button id="send">Send</button>
-
 <div id="review" hidden>
   <h3>Proposed change: read it, then decide</h3>
   <pre id="code"></pre>
   <button id="yes">Approve</button> <button id="no">Reject</button>
 </div>
-
+<div id="input-row">
+  <input id="text" placeholder="Talk to ADI"> 
+  <button id="mic-btn" title="Voice Input">🎤</button>
+  <button id="send">Send</button>
+</div>
 </main>
+</div>
 
 <script>
 (() => {
@@ -55,8 +82,19 @@ window.ADI = {
 
 function show(msg) {
   const p = document.createElement("p");
-  p.textContent = msg;
-  $(keys.gem && !$("app").hidden ? "log" : "msg").append(p);
+  if (msg.startsWith("You: ")) {
+    p.setAttribute("data-sender", "user");
+    p.textContent = msg;
+  } else {
+    p.textContent = msg;
+  }
+  const targetLog = $("log");
+  targetLog.append(p);
+  targetLog.scrollTop = targetLog.scrollHeight;
+  if (!keys.gem || $("app").hidden) {
+    const msgEl = $("msg");
+    if(msgEl) msgEl.append(p.cloneNode(true));
+  }
 }
 
 async function askAI(prompt) {
@@ -298,15 +336,33 @@ $("text").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
 $("yes").onclick = () => approve().catch(e => show("ADI: " + e.message));
 $("no").onclick = () => { $("review").hidden = true; show("ADI: Rejected. Nothing changed."); };
 
+const micBtn = $("mic-btn");
+if (window.SpeechRecognition || window.webkitSpeechRecognition) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  micBtn.onclick = () => {
+    try { recognition.start(); } catch {}
+  };
+  recognition.onresult = (event) => {
+    const speechResult = event.results[0][0].transcript;
+    $("text").value = speechResult;
+    $("send").click();
+  };
+} else {
+  micBtn.style.display = "none";
+}
+
 // Stay logged in on this device until Log out
 const out = document.createElement("button");
 out.textContent = "Log out";
-out.style.cssText = "position:fixed;right:20px;bottom:20px;background:#d32f2f;color:#fff;border:0;z-index:10001";
+out.style.cssText = "width:100%;padding:10px;background:#d32f2f;color:#fff;border:0;border-radius:4px;cursor:pointer;";
 out.onclick = () => { localStorage.removeItem("adi-session"); location.reload(); };
 const finish = done;
 done = message => {
   localStorage.setItem("adi-session", JSON.stringify(keys));
-  document.body.append(out);
+  $("logout-container").append(out);
   finish(message);
 };
 try {
