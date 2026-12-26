@@ -15,6 +15,15 @@
   if (!window.ADI.say) {
     window.ADI.say = function (message) {
       console.log('ADI:', message);
+      
+      // Speak the message aloud using the Web Speech API (SpeechSynthesis)
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel(); // Stop any ongoing speech
+        const utterance = new SpeechSynthesisUtterance(message);
+        utterance.lang = 'en-US';
+        window.speechSynthesis.speak(utterance);
+      }
+
       // Create a simple visual banner if no say implementation exists
       let banner = document.getElementById('adi-banner');
       if (!banner) {
