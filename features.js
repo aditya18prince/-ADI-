@@ -79,16 +79,6 @@
     return false;
   });
 
-  // Password persistence handler (Security Policy: Never store or read passwords/keys)
-  window.ADI.addHandler(function(text) {
-    const lower = text.toLowerCase();
-    if (lower.includes('password') || lower.includes('passwords') || lower.includes('key')) {
-      window.ADI.say('Security restriction: Passwords and keys cannot be stored or read.');
-      return true;
-    }
-    return false;
-  });
-
   // Font customization feature handler
   window.ADI.addHandler(function(text) {
     const lower = text.toLowerCase().trim();
@@ -164,7 +154,7 @@
   // Multi-file workspace & simultaneous code editing feature handler
   window.ADI.addHandler(function(text) {
     const lower = text.toLowerCase();
-    if (lower.includes('workspace') || lower.includes('project') || lower.includes('multi-file') || lower.includes('editor')) {
+    if (lower.trim() === 'workspace') {
       const workspace = document.getElementById('adi-workspace-panel');
       if (workspace) {
         workspace.style.display = workspace.style.display === 'none' ? 'flex' : 'none';
@@ -300,7 +290,7 @@
   // Live status panel and memory viewer interface feature handler
   window.ADI.addHandler(function(text) {
     const lower = text.toLowerCase();
-    if (lower.includes('status') || lower.includes('panel') || lower.includes('memory viewer') || lower.includes('viewer')) {
+    if (lower.trim() === 'status') {
       const panel = document.getElementById('adi-status-panel');
       if (panel) {
         panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
