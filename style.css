@@ -9,7 +9,7 @@ input, button { font: inherit; padding: .55rem .8rem; color: inherit; background
   border: 1px solid rgba(0, 243, 255, 0.3); border-radius: 4px; }
 input:focus, button:focus-visible { outline: 2px solid var(--accent); }
 button { cursor: pointer; }
-#input-container, #lock { display: flex; justify-content: center; gap: .5rem; margin-top: 1rem; padding-top: 1rem; }
+#input-container, #lock { display: flex; justify-content: center; align-items: center; gap: .5rem; margin-top: 1rem; padding-top: 1rem; width: 100%; box-sizing: border-box; }
 #text { width: 70%; }
 pre { max-height: 20rem; overflow: auto; border: 1px solid rgba(0, 243, 255, 0.3); border-radius: 4px; padding: .5rem; background: #000; }
 #lock { flex-direction: column; align-items: center; }
