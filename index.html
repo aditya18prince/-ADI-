@@ -248,10 +248,24 @@ async function command(text) {
     if (ADI.handlers.some(fn => fn(text))) return;
     const past = ADI.history || (ADI.history = []);
     const notes = keys.git ? (await readFile("data.txt", "adi-private")).code : "";
-    const reply = await askAI("You are ADI, a friendly assistant. Reply briefly.\nUser's saved notes:\n" + notes + "\n\nChat so far:\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
+    const reply = await askAI(`You are ADI, a friendly assistant that CAN change its own website and files (the user approves each change).
+If the user's latest message asks you to do one of these, reply with ONLY one line:
+DO: edit index.html <change>   (colours, theme, layout, anything about how you look)
+DO: upgrade <new feature>      (a new skill)
+DO: create <file.ext> <what it should contain>
+DO: edit <file.ext> <change>
+DO: remember <fact>            (only if they ask you to remember it)
+Otherwise reply briefly, and never claim you did something you did not do.
+` + "User's saved notes:\n" + notes + "\n\nChat so far:\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
     past.push("User: " + text, "ADI: " + reply);
     past.splice(0, past.length - 20);
-    ADI.say(reply);
+    const action = reply.trim().match(/^DO: (edit|upgrade|create|remember) (.+)$/);
+    if (!action) return ADI.say(reply);
+    const [, verb, detail] = action;
+    if (verb === "remember") return await privateData(verb, detail);
+    if (verb === "upgrade") return await propose("features.js", detail);
+    const [file, ...change] = detail.split(" ");
+    await propose(file, change.join(" "));
   } catch (e) {
     show("ADI: Something went wrong. " + e.message);
   }
