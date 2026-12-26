@@ -5,12 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ADI</title>
 <style>
-  :root { color-scheme: light dark; --accent: orange; }
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: auto; padding: 1rem; }
-  h1 { color: var(--accent); margin: 0; }
+  :root { color-scheme: dark; --accent: #38e1ff; }
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: auto; padding: 1rem;
+    color: #d9f6ff; background: radial-gradient(circle at top, #0b2a44, #02060d 65%) fixed #02060d; }
+  h1 { color: var(--accent); margin: .5rem auto 1.5rem; width: 6rem; height: 6rem; border: 2px solid var(--accent);
+    border-radius: 50%; display: grid; place-items: center; letter-spacing: .15em; text-shadow: 0 0 12px var(--accent);
+    box-shadow: 0 0 24px var(--accent), inset 0 0 24px var(--accent); animation: pulse 3s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 8px var(--accent), inset 0 0 8px var(--accent); } }
+  @media (prefers-reduced-motion: reduce) { h1 { animation: none; } }
   #log { min-height: 8rem; }
-  #log p { margin: .5rem 0; white-space: pre-wrap; }
-  input, button { font: inherit; padding: .5rem; }
+  #log p { margin: .5rem 0; white-space: pre-wrap; border-left: 2px solid var(--accent); padding-left: .75rem; }
+  input, button { font: inherit; padding: .55rem .8rem; color: inherit; background: #07182a;
+    border: 1px solid #1d6f8c; border-radius: 6px; }
+  input:focus, button:focus-visible { outline: 2px solid var(--accent); }
+  button { cursor: pointer; }
+  button:hover { box-shadow: 0 0 10px var(--accent); }
   #text { width: 70%; }
   pre { max-height: 20rem; overflow: auto; border: 1px solid var(--accent); padding: .5rem; }
   #lock input { display: block; width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
@@ -238,10 +247,11 @@ async function command(text) {
     if ((word === "create" || word === "edit") && name && name.includes(".")) return await propose(name, rest.join(" ") || "Create a sensible starting file");
     if (ADI.handlers.some(fn => fn(text))) return;
     const past = ADI.history || (ADI.history = []);
-const reply = await askAI("You are ADI, a friendly assistant. Reply briefly.\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
-past.push("User: " + text, "ADI: " + reply);
-past.splice(0, past.length - 20);
-ADI.say(reply);
+    const notes = keys.git ? (await readFile("data.txt", "adi-private")).code : "";
+    const reply = await askAI("You are ADI, a friendly assistant. Reply briefly.\nUser's saved notes:\n" + notes + "\n\nChat so far:\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
+    past.push("User: " + text, "ADI: " + reply);
+    past.splice(0, past.length - 20);
+    ADI.say(reply);
   } catch (e) {
     show("ADI: Something went wrong. " + e.message);
   }
