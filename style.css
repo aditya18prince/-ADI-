@@ -14,8 +14,7 @@ input, button { font: inherit; }
   html #main-container { height: auto; min-height: 0; }
 }
 
-*, *::before, *::after {
+#sidebar, #main-container {
   border: 2px solid #0D98BA !important;
-  outline-color: #0D98BA !important;
   box-shadow: 0 0 10px #0D98BA !important;
 }
