@@ -237,7 +237,11 @@ async function command(text) {
     }
     if ((word === "create" || word === "edit") && name && name.includes(".")) return await propose(name, rest.join(" ") || "Create a sensible starting file");
     if (ADI.handlers.some(fn => fn(text))) return;
-    ADI.say(await askAI("You are ADI, a friendly assistant. Reply briefly to: " + text));
+    const past = ADI.history || (ADI.history = []);
+const reply = await askAI("You are ADI, a friendly assistant. Reply briefly.\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
+past.push("User: " + text, "ADI: " + reply);
+past.splice(0, past.length - 20);
+ADI.say(reply);
   } catch (e) {
     show("ADI: Something went wrong. " + e.message);
   }
