@@ -5,12 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ADI</title>
 <style>
-  :root { color-scheme: light dark; --accent: #0f766e; }
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: auto; padding: 1rem; }
-  h1 { color: var(--accent); margin: 0; }
+  :root { color-scheme: dark; --accent: #38e1ff; }
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: auto; padding: 1rem;
+    color: #d9f6ff; background: radial-gradient(circle at top, #0b2a44, #02060d 65%) fixed #02060d; }
+  h1 { color: var(--accent); margin: .5rem auto 1.5rem; width: 6rem; height: 6rem; border: 2px solid var(--accent);
+    border-radius: 50%; display: grid; place-items: center; letter-spacing: .15em; text-shadow: 0 0 12px var(--accent);
+    box-shadow: 0 0 24px var(--accent), inset 0 0 24px var(--accent); animation: pulse 3s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 8px var(--accent), inset 0 0 8px var(--accent); } }
+  @media (prefers-reduced-motion: reduce) { h1 { animation: none; } }
   #log { min-height: 8rem; }
-  #log p { margin: .5rem 0; white-space: pre-wrap; }
-  input, button { font: inherit; padding: .5rem; }
+  #log p { margin: .5rem 0; white-space: pre-wrap; border-left: 2px solid var(--accent); padding-left: .75rem; }
+  input, button { font: inherit; padding: .55rem .8rem; color: inherit; background: #07182a;
+    border: 1px solid #1d6f8c; border-radius: 6px; }
+  input:focus, button:focus-visible { outline: 2px solid var(--accent); }
+  button { cursor: pointer; }
+  button:hover { box-shadow: 0 0 10px var(--accent); }
   #text { width: 70%; }
   pre { max-height: 20rem; overflow: auto; border: 1px solid var(--accent); padding: .5rem; }
   #lock input { display: block; width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
@@ -24,7 +33,7 @@
   <p id="msg"></p>
   <details>
     <summary>First time, or new keys</summary>
-    <p>Pick a password of 20 characters or more in the box above.</p>
+    <p>Pick a password of 6 characters or more in the box above.</p>
     <input id="gem" type="password" placeholder="Gemini API key" autocomplete="off">
     <input id="git" type="password" placeholder="GitHub token" autocomplete="off">
     <button id="create">Save and unlock</button>
@@ -110,7 +119,7 @@ async function lockKey(user, pass, salt) {
 async function createLogin() {
   const pass = $("pass").value;
   const gem = $("gem").value.trim(), git = $("git").value.trim();
-  if (pass.length < 20 || !gem || !git) throw new Error("Fill all three boxes. The password needs 20 characters or more.");
+  if (pass.length < 6 || !gem || !git) throw new Error("Fill all three boxes. The password needs 6 characters or more.");
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const locked = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await lockKey("admin", pass, salt),
@@ -237,7 +246,26 @@ async function command(text) {
     }
     if ((word === "create" || word === "edit") && name && name.includes(".")) return await propose(name, rest.join(" ") || "Create a sensible starting file");
     if (ADI.handlers.some(fn => fn(text))) return;
-    ADI.say(await askAI("You are ADI, a friendly assistant. Reply briefly to: " + text));
+    const past = ADI.history || (ADI.history = []);
+    const notes = keys.git ? (await readFile("data.txt", "adi-private")).code : "";
+    const reply = await askAI(`You are ADI, a friendly assistant that CAN change its own website and files (the user approves each change).
+If the user's latest message asks you to do one of these, reply with ONLY one line:
+DO: edit index.html <change>   (colours, theme, layout, anything about how you look)
+DO: upgrade <new feature>      (a new skill)
+DO: create <file.ext> <what it should contain>
+DO: edit <file.ext> <change>
+DO: remember <fact>            (only if they ask you to remember it)
+Otherwise reply briefly, and never claim you did something you did not do.
+` + "User's saved notes:\n" + notes + "\n\nChat so far:\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
+    past.push("User: " + text, "ADI: " + reply);
+    past.splice(0, past.length - 20);
+    const action = reply.trim().match(/^DO: (edit|upgrade|create|remember) (.+)$/);
+    if (!action) return ADI.say(reply);
+    const [, verb, detail] = action;
+    if (verb === "remember") return await privateData(verb, detail);
+    if (verb === "upgrade") return await propose("features.js", detail);
+    const [file, ...change] = detail.split(" ");
+    await propose(file, change.join(" "));
   } catch (e) {
     show("ADI: Something went wrong. " + e.message);
   }
