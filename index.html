@@ -18,7 +18,7 @@
 </head>
 <body>
 <h1>ADI</h1>
-<p>Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade (add a skill)</p>
+<p>Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade (add a skill). Private: remember ..., mydata, ask ...</p>
 
 <details open>
   <summary>Admin login</summary>
@@ -46,7 +46,7 @@ const MODEL = "gemini-3.5-flash-lite";
 const $ = id => document.getElementById(id);
 const owner = location.hostname.split(".")[0];
 const repo = location.pathname.split("/")[1];
-const api = name => `https://api.github.com/repos/${owner}/${repo}/contents/${name}`;
+const api = (name, box = repo) => `https://api.github.com/repos/${owner}/${box}/contents/${name}`;
 let keys = {}; // unlocked keys stay in memory only
 let pending = null;
 
@@ -79,16 +79,16 @@ async function askAI(prompt) {
 const toB64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
 const fromB64 = text => Uint8Array.from(atob(text.replace(/\n/g, "")), c => c.charCodeAt(0));
 
-async function readFile(name) {
-  const res = await fetch(api(encodeURI(name)), { cache: "no-store", headers: { Authorization: "Bearer " + keys.git } });
+async function readFile(name, box) {
+  const res = await fetch(api(encodeURI(name), box), { cache: "no-store", headers: { Authorization: "Bearer " + keys.git } });
   if (res.status === 404) return { code: "", sha: undefined };
   if (!res.ok) throw new Error("GitHub says " + res.status + ". Check your token.");
   const data = await res.json();
   return { code: new TextDecoder().decode(fromB64(data.content)), sha: data.sha };
 }
 
-async function writeFile(name, text, sha, message) {
-  const res = await fetch(api(encodeURI(name)), {
+async function writeFile(name, text, sha, message, box) {
+  const res = await fetch(api(encodeURI(name), box), {
     method: "PUT",
     headers: { Authorization: "Bearer " + keys.git },
     body: JSON.stringify({ message, content: toB64(new TextEncoder().encode(text)), sha })
@@ -173,11 +173,25 @@ async function approve() {
   show("ADI: Saved " + pending.name + "! The website updates in 1 or 2 minutes.");
 }
 
+async function privateData(word, text) {
+  if (!keys.git) throw new Error("That is private. Please log in first.");
+  const file = await readFile("data.txt", "adi-private");
+  if (word === "remember") {
+    const all = (file.code ? file.code + "\n" : "") + text;
+    await writeFile("data.txt", all, file.sha, "ADI: remember", "adi-private");
+    return ADI.say("Saved privately.");
+  }
+  if (word === "mydata") return ADI.say(file.code || "Nothing saved yet.");
+  ADI.say(await askAI(`Answer briefly using only these private notes.\nNotes:\n${file.code}\n\nQuestion: ${text}`));
+}
+
 async function command(text) {
   show("You: " + text);
   try {
     const [first, name, ...rest] = text.trim().split(/\s+/);
     const word = first.toLowerCase();
+    if (word === "mydata" && !name) return await privateData(word);
+    if ((word === "remember" || word === "ask") && name) return await privateData(word, text.trim().slice(word.length).trim());
     if (word === "upgrade") return await propose("features.js", text.trim().slice(8));
     if (word === "files" && !name) return await listFiles();
     if (word === "read" && name && !rest.length) {
