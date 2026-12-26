@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADI</title>
+<style>
+  :root { color-scheme: light dark; --accent: #0f766e; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: auto; padding: 1rem; }
+  h1 { color: var(--accent); margin: 0; }
+  #log { min-height: 8rem; }
+  #log p { margin: .5rem 0; white-space: pre-wrap; }
+  input, button { font: inherit; padding: .5rem; }
+  #text { width: 70%; }
+  pre { max-height: 20rem; overflow: auto; border: 1px solid var(--accent); padding: .5rem; }
+  details input { display: block; width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
+</style>
+</head>
+<body>
+<h1>ADI</h1>
+<p>Type a command. To add a skill, start with "upgrade", like: upgrade enable voice commands</p>
+
+<details>
+  <summary>Keys (saved only in this browser)</summary>
+  <input id="gem" type="password" placeholder="Gemini API key">
+  <input id="git" type="password" placeholder="GitHub token">
+  <button id="save">Save keys</button>
+</details>
+
+<div id="log"></div>
+<input id="text" placeholder="Talk to ADI"> <button id="send">Send</button>
+
+<div id="review" hidden>
+  <h3>Proposed change: read it, then decide</h3>
+  <pre id="code"></pre>
+  <button id="yes">Approve</button> <button id="no">Reject</button>
+</div>
+
+<script>
+const MODEL = "gemini-3.8-flash";
+const $ = id => document.getElementById(id);
+const owner = location.hostname.split(".")[0];
+const repo = location.pathname.split("/")[1];
+const fileUrl = `https://api.github.com/repos/${owner}/${repo}/contents/features.js`;
+let pending = null;
+
+function load(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }
+
+// Features added later plug in here
+window.ADI = {
+  handlers: [],
+  addHandler(fn) { this.handlers.push(fn); },
+  say(msg) { show("ADI: " + msg); },
+  run: command
+};
+
+function show(msg) {
+  const p = document.createElement("p");
+  p.textContent = msg;
+  $("log").append(p);
+}
+
+async function askAI(prompt) {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": load("gem") },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error.message);
+  return data.candidates[0].content.parts.map(p => p.text || "").join("");
+}
+
+async function readFeatures() {
+  const res = await fetch(fileUrl, {
+    cache: "no-store",
+    headers: { Authorization: "Bearer " + load("git") }
+  });
+  if (res.status === 404) return { code: "", sha: undefined };
+  if (!res.ok) throw new Error("GitHub says " + res.status + ". Check your token.");
+  const data = await res.json();
+  const bytes = Uint8Array.from(atob(data.content.replace(/\n/g, "")), c => c.charCodeAt(0));
+  return { code: new TextDecoder().decode(bytes), sha: data.sha };
+}
+
+async function upgrade(request) {
+  show("ADI: Writing the code...");
+  const old = await readFeatures();
+  let code = await askAI(
+`You maintain features.js for a browser assistant called ADI, hosted on GitHub Pages.
+It can use: ADI.addHandler(fn) where fn(text) returns true if it handled the command;
+ADI.say(message) to reply; ADI.run(text) to run a command.
+You may add buttons to document.body. Use plain JavaScript only.
+Never read localStorage or send keys anywhere.
+Keep all existing features. Return ONLY the complete new file, no explanation.
+
+Current file:
+${old.code}
+
+Request: ${request}`);
+  code = code.replace(/^\s*```\w*\n|\n```\s*$/g, "");
+  new Function(code); // checks for typing errors without running it
+  pending = { code, sha: old.sha, request };
+  $("code").textContent = code;
+  $("review").hidden = false;
+}
+
+async function approve() {
+  const bytes = new TextEncoder().encode(pending.code);
+  const content = btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
+  const res = await fetch(fileUrl, {
+    method: "PUT",
+    headers: { Authorization: "Bearer " + load("git") },
+    body: JSON.stringify({ message: "ADI: " + pending.request, content, sha: pending.sha })
+  });
+  if (!res.ok) throw new Error("Could not save: GitHub says " + res.status);
+  $("review").hidden = true;
+  show("ADI: Saved! Wait 1 or 2 minutes, then refresh the page.");
+}
+
+async function command(text) {
+  show("You: " + text);
+  try {
+    if (text.toLowerCase().startsWith("upgrade ")) return await upgrade(text.slice(8));
+    if (ADI.handlers.some(fn => fn(text))) return;
+    ADI.say(await askAI("You are ADI, a friendly assistant. Reply briefly to: " + text));
+  } catch (e) {
+    show("ADI: Something went wrong. " + e.message);
+  }
+}
+
+$("save").onclick = () => {
+  try {
+    localStorage.setItem("gem", $("gem").value.trim());
+    localStorage.setItem("git", $("git").value.trim());
+    show("ADI: Keys saved.");
+  } catch { show("ADI: This browser would not save the keys."); }
+};
+$("send").onclick = () => {
+  const t = $("text").value.trim();
+  $("text").value = "";
+  if (t) command(t);
+};
+$("text").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
+$("yes").onclick = () => approve().catch(e => show("ADI: " + e.message));
+$("no").onclick = () => { $("review").hidden = true; show("ADI: Rejected. Nothing changed."); };
+
+const extra = document.createElement("script");
+extra.src = "features.js?v=" + Date.now();
+document.body.append(extra);
+</script>
+</body>
+</html>
