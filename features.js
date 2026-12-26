@@ -89,6 +89,78 @@
     return false;
   });
 
+  // Font customization feature handler
+  window.ADI.addHandler(function(text) {
+    const lower = text.toLowerCase().trim();
+    if (lower === 'font reset' || lower === 'reset font') {
+      const existingStyle = document.getElementById('adi-font-style');
+      if (existingStyle) {
+        existingStyle.remove();
+      }
+      const existingSample = document.getElementById('adi-font-sample');
+      if (existingSample) {
+        existingSample.remove();
+      }
+      window.ADI.say('Font reset to default.');
+      return true;
+    }
+
+    const fontMatch = lower.match(/^font\s+(.+)$/i);
+    if (fontMatch) {
+      const fontNameRaw = fontMatch[1].trim();
+      // Capitalize each word nicely for Google Fonts query, or keep standard encoding
+      const formattedFontName = fontNameRaw.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+      const urlEncodedName = fontNameRaw.split(/\s+/).join('+');
+
+      // Dynamically load Google Font via stylesheet
+      let fontLink = document.getElementById('adi-dynamic-font-link');
+      if (!fontLink) {
+        fontLink = document.createElement('link');
+        fontLink.id = 'adi-dynamic-font-link';
+        fontLink.rel = 'stylesheet';
+        document.head.appendChild(fontLink);
+      }
+      fontLink.href = `https://fonts.googleapis.com/css2?family=${urlEncodedName}&display=swap`;
+
+      // Apply to whole page including inputs and buttons via comprehensive CSS override rule
+      let fontStyle = document.getElementById('adi-font-style');
+      if (!fontStyle) {
+        fontStyle = document.createElement('style');
+        fontStyle.id = 'adi-font-style';
+        document.head.appendChild(fontStyle);
+      }
+      fontStyle.textContent = `
+        *, body, input, button, select, textarea {
+          font-family: '${formattedFontName}', sans-serif !important;
+        }
+      `;
+
+      // Show sample "hlo i am ADI" in it
+      let sampleModal = document.getElementById('adi-font-sample');
+      if (!sampleModal) {
+        sampleModal = document.createElement('div');
+        sampleModal.id = 'adi-font-sample';
+        sampleModal.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(20,20,20,0.95);color:#fff;padding:25px 40px;border-radius:12px;z-index:10005;font-family:sans-serif;box-shadow:0 8px 30px rgba(0,0,0,0.6);text-align:center;border:1px solid #555;transition:opacity 0.4s;';
+        document.body.appendChild(sampleModal);
+      }
+      sampleModal.style.opacity = '1';
+      sampleModal.innerHTML = `
+        <div style="font-size:12px;color:#00bcd4;margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;">Active Font: ${formattedFontName}</div>
+        <div style="font-size:28px;font-weight:bold;margin:10px 0;font-family:'${formattedFontName}', sans-serif !important;">hlo i am ADI</div>
+        <div style="font-size:11px;color:#aaa;margin-top:12px;">Applied to all inputs, buttons, and page elements.</div>
+      `;
+
+      clearTimeout(window._adiFontSampleTimer);
+      window._adiFontSampleTimer = setTimeout(() => {
+        sampleModal.style.opacity = '0';
+      }, 5000);
+
+      window.ADI.say(`Applied font ${formattedFontName}.`);
+      return true;
+    }
+    return false;
+  });
+
   // Live status panel and memory viewer interface feature handler
   window.ADI.addHandler(function(text) {
     const lower = text.toLowerCase();
