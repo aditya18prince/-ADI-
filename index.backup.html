@@ -5,23 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ADI</title>
 <style>
-  :root { color-scheme: dark; --accent: #38bdf8; }
+  :root { color-scheme: dark; --accent: silver; }
   body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: auto; padding: 1rem;
-    color: #f8fafc; background: radial-gradient(circle at top, #0f172a, #020617 65%) fixed #020617; }
-  h1 { color: var(--accent); margin: .5rem auto 1.5rem; width: 6rem; height: 6rem; border: 2px solid var(--accent);
-    border-radius: 50%; display: grid; place-items: center; letter-spacing: .15em; text-shadow: 0 0 12px var(--accent);
-    box-shadow: 0 0 24px var(--accent), inset 0 0 24px var(--accent); animation: pulse 3s ease-in-out infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 0 8px var(--accent), inset 0 0 8px var(--accent); } }
+    color: silver; background: radial-gradient(circle at top, #0f172a, #020617 65%) fixed #020617; }
+  h1 { color: pink; margin: .5rem auto 1.5rem; width: 6rem; height: 6rem; border: 2px solid gold;
+    border-radius: 50%; display: grid; place-items: center; letter-spacing: .15em; text-shadow: 0 0 12px gold;
+    box-shadow: 0 0 24px gold, inset 0 0 24px pink; animation: pulse 3s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 8px gold, inset 0 0 8px pink; } }
   @media (prefers-reduced-motion: reduce) { h1 { animation: none; } }
   #log { min-height: 8rem; }
-  #log p { margin: .5rem 0; white-space: pre-wrap; border-left: 2px solid var(--accent); padding-left: .75rem; }
-  input, button { font: inherit; padding: .55rem .8rem; color: inherit; background: #090d16;
+  #log p { margin: .5rem 0; white-space: pre-wrap; border-left: 2px solid gold; padding-left: .75rem; }
+  input, button { font: inherit; padding: .55rem .8rem; color: silver; background: #090d16;
     border: 1px solid #1e3a8a; border-radius: 6px; }
-  input:focus, button:focus-visible { outline: 2px solid var(--accent); }
+  input:focus, button:focus-visible { outline: 2px solid gold; }
   button { cursor: pointer; }
-  button:hover { box-shadow: 0 0 10px var(--accent); }
+  button:hover { box-shadow: 0 0 10px gold; }
   #text { width: 70%; }
-  pre { max-height: 20rem; overflow: auto; border: 1px solid var(--accent); padding: .5rem; }
+  pre { max-height: 20rem; overflow: auto; border: 1px solid gold; padding: .5rem; }
   #lock input { display: block; width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
 </style>
 </head>
