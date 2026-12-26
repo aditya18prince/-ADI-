@@ -5,23 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ADI</title>
 <style>
-  :root { color-scheme: dark; --accent: silver; }
+  :root { color-scheme: dark; --accent: #38e1ff; }
   body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: auto; padding: 1rem;
-    color: silver; background: radial-gradient(circle at top, #0f172a, #020617 65%) fixed #020617; }
-  h1 { color: pink; margin: .5rem auto 1.5rem; width: 6rem; height: 6rem; border: 2px solid gold;
-    border-radius: 50%; display: grid; place-items: center; letter-spacing: .15em; text-shadow: 0 0 12px gold;
-    box-shadow: 0 0 24px gold, inset 0 0 24px pink; animation: pulse 3s ease-in-out infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 0 8px gold, inset 0 0 8px pink; } }
+    color: #d9f6ff; background: radial-gradient(circle at top, #0b2a44, #02060d 65%) fixed #02060d; }
+  h1 { color: var(--accent); margin: .5rem auto 1.5rem; width: 6rem; height: 6rem; border: 2px solid var(--accent);
+    border-radius: 50%; display: grid; place-items: center; letter-spacing: .15em; text-shadow: 0 0 12px var(--accent);
+    box-shadow: 0 0 24px var(--accent), inset 0 0 24px var(--accent); animation: pulse 3s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 8px var(--accent), inset 0 0 8px var(--accent); } }
   @media (prefers-reduced-motion: reduce) { h1 { animation: none; } }
   #log { min-height: 8rem; }
-  #log p { margin: .5rem 0; white-space: pre-wrap; border-left: 2px solid gold; padding-left: .75rem; }
-  input, button { font: inherit; padding: .55rem .8rem; color: silver; background: #090d16;
-    border: 1px solid #1e3a8a; border-radius: 6px; }
-  input:focus, button:focus-visible { outline: 2px solid gold; }
+  #log p { margin: .5rem 0; white-space: pre-wrap; border-left: 2px solid var(--accent); padding-left: .75rem; }
+  input, button { font: inherit; padding: .55rem .8rem; color: inherit; background: #07182a;
+    border: 1px solid #1d6f8c; border-radius: 6px; }
+  input:focus, button:focus-visible { outline: 2px solid var(--accent); }
   button { cursor: pointer; }
-  button:hover { box-shadow: 0 0 10px gold; }
+  button:hover { box-shadow: 0 0 10px var(--accent); }
   #text { width: 70%; }
-  pre { max-height: 20rem; overflow: auto; border: 1px solid gold; padding: .5rem; }
+  pre { max-height: 20rem; overflow: auto; border: 1px solid var(--accent); padding: .5rem; }
   #lock input { display: block; width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
 </style>
 </head>
@@ -41,7 +41,7 @@
 </div>
 
 <main id="app" hidden>
-<p>Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade (add a skill), edit index.html ..., undo. Private: remember ..., mydata, ask ...</p>
+<p>Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade (add a skill), edit index.html ..., undo. Private: remember ..., mydata, ask ..., forget exam</p>
 
 <div id="log"></div>
 <input id="text" placeholder="Talk to ADI"> <button id="send">Send</button>
@@ -56,7 +56,7 @@
 
 <script>
 (() => {
-const MODEL = "gemini-3.5-flash-lite";
+const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]; // smart first, light as backup
 const $ = id => document.getElementById(id);
 const owner = location.hostname.split(".")[0];
 const repo = location.pathname.split("/")[1];
@@ -80,14 +80,18 @@ function show(msg) {
 
 async function askAI(prompt) {
   if (!keys.gem) throw new Error("Please log in first.");
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": keys.gem },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error.message);
-  return data.candidates[0].content.parts.map(p => p.text || "").join("");
+  let problem;
+  for (const model of MODELS) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": keys.gem },
+      body: JSON.stringify({ contents: [{ parts: [{ text: "Current date and time: " + new Date().toString() + "\n\n" + prompt }] }] })
+    });
+    const data = await res.json();
+    if (res.ok) return data.candidates[0].content.parts.map(p => p.text || "").join("");
+    problem = data.error.message;
+  }
+  throw new Error(problem);
 }
 
 const toB64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
@@ -212,7 +216,8 @@ async function approve() {
     const backup = await readFile("index.backup.html");
     await writeFile("index.backup.html", pending.old, backup.sha, "ADI: backup");
   }
-  await writeFile(pending.name, pending.code, pending.sha, "ADI: " + pending.request);
+  await writeFile(pending.name, pending.code, pending.sha, "ADI: " + pending.request, pending.box);
+  if (pending.box) ADI.history = [];
   $("review").hidden = true;
   show("ADI: Saved " + pending.name + "! The website updates in 1 or 2 minutes.");
 }
@@ -225,6 +230,16 @@ async function privateData(word, text) {
     await writeFile("data.txt", all, file.sha, "ADI: remember", "adi-private");
     return ADI.say("Saved privately.");
   }
+  if (word === "forget") {
+    const lines = file.code.split("\n");
+    const match = line => line.toLowerCase().includes(text.toLowerCase());
+    const gone = lines.filter(match);
+    if (!gone.length) return ADI.say("No saved note contains: " + text);
+    pending = { name: "data.txt", box: "adi-private", code: lines.filter(l => !match(l)).join("\n"), sha: file.sha, request: "forget" };
+    $("code").textContent = "These private notes will be DELETED:\n\n" + gone.join("\n");
+    $("review").hidden = false;
+    return;
+  }
   if (word === "mydata") return ADI.say(file.code || "Nothing saved yet.");
   ADI.say(await askAI(`Answer briefly using only these private notes.\nNotes:\n${file.code}\n\nQuestion: ${text}`));
 }
@@ -235,7 +250,7 @@ async function command(text) {
     const [first, name, ...rest] = text.trim().split(/\s+/);
     const word = first.toLowerCase();
     if (word === "mydata" && !name) return await privateData(word);
-    if ((word === "remember" || word === "ask") && name) return await privateData(word, text.trim().slice(word.length).trim());
+    if ((word === "remember" || word === "ask" || word === "forget") && name) return await privateData(word, text.trim().slice(word.length).trim());
     if (word === "upgrade") return await propose("features.js", text.trim().slice(8));
     if (word === "undo" && !name) return await undo();
     if (word === "files" && !name) return await listFiles();
@@ -248,21 +263,22 @@ async function command(text) {
     if (ADI.handlers.some(fn => fn(text))) return;
     const past = ADI.history || (ADI.history = []);
     const notes = keys.git ? (await readFile("data.txt", "adi-private")).code : "";
-    const reply = await askAI(`You are ADI, a friendly assistant that CAN change its own website and files (the user approves each change).
+    const reply = await askAI(`You are ADI, a sharp, capable personal assistant like Jarvis. Think carefully, give accurate and useful answers, explain in simple words, give detail when the question needs it, and say when you are not sure. You CAN change your own website and files (the user approves each change).
 If the user's latest message asks you to do one of these, reply with ONLY one line:
 DO: edit index.html <change>   (colours, theme, layout, anything about how you look)
 DO: upgrade <new feature>      (a new skill)
 DO: create <file.ext> <what it should contain>
 DO: edit <file.ext> <change>
 DO: remember <fact>            (only if they ask you to remember it)
-Otherwise reply briefly, and never claim you did something you did not do.
+DO: forget <one key word from the note>   (delete saved notes)
+Otherwise answer properly in plain text without markdown symbols like ### or **, and never claim you did something you did not do.
 ` + "User's saved notes:\n" + notes + "\n\nChat so far:\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
     past.push("User: " + text, "ADI: " + reply);
     past.splice(0, past.length - 20);
-    const action = reply.trim().match(/^DO: (edit|upgrade|create|remember) (.+)$/);
+    const action = reply.trim().match(/^DO: (edit|upgrade|create|remember|forget) (.+)$/);
     if (!action) return ADI.say(reply);
     const [, verb, detail] = action;
-    if (verb === "remember") return await privateData(verb, detail);
+    if (verb === "remember" || verb === "forget") return await privateData(verb, detail);
     if (verb === "upgrade") return await propose("features.js", detail);
     const [file, ...change] = detail.split(" ");
     await propose(file, change.join(" "));
