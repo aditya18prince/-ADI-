@@ -7,14 +7,14 @@
 <style>
   :root { color-scheme: dark; --accent: #38e1ff; }
   body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: auto; padding: 1rem;
-    color: #d9f6ff; background: radial-gradient(circle at top, #0b2a44, #02060d 65%) fixed #02060d; }
-  h1 { color: var(--accent); margin: .5rem auto 1.5rem; width: 6rem; height: 6rem; border: 2px solid var(--accent);
+    color: #d9f6ff; background: radial-gradient(circle at top, #0b2a44, #02060d 65%) #02060d; min-height: 100vh; }
+  h1 { color: var(--accent); margin: .5rem auto 1.5rem; width: 6rem; height: 6rem; border: 2px solid;
     border-radius: 50%; display: grid; place-items: center; letter-spacing: .15em; text-shadow: 0 0 12px var(--accent);
-    box-shadow: 0 0 24px var(--accent), inset 0 0 24px var(--accent); animation: pulse 3s ease-in-out infinite; }
+    box-shadow: 0 0 24px var(--accent), inset 0 0 24px var(--accent); animation: pulse 3s ease-in-out infinite; will-change: box-shadow; }
   @keyframes pulse { 50% { box-shadow: 0 0 8px var(--accent), inset 0 0 8px var(--accent); } }
   @media (prefers-reduced-motion: reduce) { h1 { animation: none; } }
   #log { min-height: 8rem; }
-  #log p { margin: .5rem 0; white-space: pre-wrap; border-left: 2px solid var(--accent); padding-left: .75rem; }
+  #log p { margin: .5rem 0; white-space: pre-wrap; border-left: 2px solid var(--accent); padding-left: .75rem; content-visibility: auto; }
   input, button { font: inherit; padding: .55rem .8rem; color: inherit; background: #07182a;
     border: 1px solid #1d6f8c; border-radius: 6px; }
   input:focus, button:focus-visible { outline: 2px solid var(--accent); }
