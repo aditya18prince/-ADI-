@@ -41,7 +41,7 @@
 </div>
 
 <main id="app" hidden>
-<p>Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade (add a skill), edit index.html ..., undo. Private: remember ..., mydata, ask ...</p>
+<p>Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade (add a skill), edit index.html ..., undo. Private: remember ..., mydata, ask ..., forget exam</p>
 
 <div id="log"></div>
 <input id="text" placeholder="Talk to ADI"> <button id="send">Send</button>
@@ -216,7 +216,8 @@ async function approve() {
     const backup = await readFile("index.backup.html");
     await writeFile("index.backup.html", pending.old, backup.sha, "ADI: backup");
   }
-  await writeFile(pending.name, pending.code, pending.sha, "ADI: " + pending.request);
+  await writeFile(pending.name, pending.code, pending.sha, "ADI: " + pending.request, pending.box);
+  if (pending.box) ADI.history = [];
   $("review").hidden = true;
   show("ADI: Saved " + pending.name + "! The website updates in 1 or 2 minutes.");
 }
@@ -229,6 +230,16 @@ async function privateData(word, text) {
     await writeFile("data.txt", all, file.sha, "ADI: remember", "adi-private");
     return ADI.say("Saved privately.");
   }
+  if (word === "forget") {
+    const lines = file.code.split("\n");
+    const match = line => line.toLowerCase().includes(text.toLowerCase());
+    const gone = lines.filter(match);
+    if (!gone.length) return ADI.say("No saved note contains: " + text);
+    pending = { name: "data.txt", box: "adi-private", code: lines.filter(l => !match(l)).join("\n"), sha: file.sha, request: "forget" };
+    $("code").textContent = "These private notes will be DELETED:\n\n" + gone.join("\n");
+    $("review").hidden = false;
+    return;
+  }
   if (word === "mydata") return ADI.say(file.code || "Nothing saved yet.");
   ADI.say(await askAI(`Answer briefly using only these private notes.\nNotes:\n${file.code}\n\nQuestion: ${text}`));
 }
@@ -239,7 +250,7 @@ async function command(text) {
     const [first, name, ...rest] = text.trim().split(/\s+/);
     const word = first.toLowerCase();
     if (word === "mydata" && !name) return await privateData(word);
-    if ((word === "remember" || word === "ask") && name) return await privateData(word, text.trim().slice(word.length).trim());
+    if ((word === "remember" || word === "ask" || word === "forget") && name) return await privateData(word, text.trim().slice(word.length).trim());
     if (word === "upgrade") return await propose("features.js", text.trim().slice(8));
     if (word === "undo" && !name) return await undo();
     if (word === "files" && !name) return await listFiles();
@@ -259,14 +270,15 @@ DO: upgrade <new feature>      (a new skill)
 DO: create <file.ext> <what it should contain>
 DO: edit <file.ext> <change>
 DO: remember <fact>            (only if they ask you to remember it)
-Otherwise answer properly in plain text, and never claim you did something you did not do.
+DO: forget <one key word from the note>   (delete saved notes)
+Otherwise answer properly in plain text without markdown symbols like ### or **, and never claim you did something you did not do.
 ` + "User's saved notes:\n" + notes + "\n\nChat so far:\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
     past.push("User: " + text, "ADI: " + reply);
     past.splice(0, past.length - 20);
-    const action = reply.trim().match(/^DO: (edit|upgrade|create|remember) (.+)$/);
+    const action = reply.trim().match(/^DO: (edit|upgrade|create|remember|forget) (.+)$/);
     if (!action) return ADI.say(reply);
     const [, verb, detail] = action;
-    if (verb === "remember") return await privateData(verb, detail);
+    if (verb === "remember" || verb === "forget") return await privateData(verb, detail);
     if (verb === "upgrade") return await propose("features.js", detail);
     const [file, ...change] = detail.split(" ");
     await propose(file, change.join(" "));
