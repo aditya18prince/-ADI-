@@ -1,17 +1,15 @@
-:root { color-scheme: dark; --accent: #2563eb; }
-body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: auto; padding: 1rem;
-  color: #f3f4f6; background: #090d16; min-height: 100vh; display: flex; flex-direction: column; }
-h1 { color: var(--accent); margin: .5rem auto 1.5rem; letter-spacing: .15em; text-align: center; }
-#log { min-height: 8rem; flex-grow: 1; display: flex; flex-direction: column; gap: .75rem; overflow-y: auto; padding-right: .5rem; }
-#log p { margin: 0; white-space: pre-wrap; border-left: 2px solid var(--accent); padding-left: .75rem; max-width: 85%; }
-#log p.user-msg { align-self: flex-end; text-align: right; border-left: none; border-right: 2px solid var(--accent); padding-left: 0; padding-right: .75rem; }
-input, button { font: inherit; padding: .55rem .8rem; color: inherit; background: transparent;
-  border: 1px solid rgba(37, 99, 235, 0.4); border-radius: 6px; transition: border-color 0.2s ease, background-color 0.2s ease; }
-input:focus, button:focus-visible { outline: 2px solid var(--accent); }
-button { cursor: pointer; background: rgba(37, 99, 235, 0.1); }
-button:hover { background: rgba(37, 99, 235, 0.2); }
-#input-container, #lock { display: flex; justify-content: center; align-items: center; gap: .5rem; margin-top: 1rem; padding-top: 1rem; width: 100%; box-sizing: border-box; }
-#text { width: 70%; }
-pre { max-height: 20rem; overflow: auto; border: 1px solid rgba(37, 99, 235, 0.4); border-radius: 6px; padding: .5rem; background: #05080f; }
-#lock { flex-direction: column; align-items: center; }
-#lock input { display: block; width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
+[hidden] { display: none !important; }
+:root { color-scheme: dark; }
+html body { display: flex; flex-direction: row; max-width: none; width: 100%; height: 100vh; min-height: 0; margin: 0; padding: 0; overflow: hidden; }
+html #sidebar { overflow-y: auto; flex-shrink: 0; padding-bottom: 80px; }
+html #main-container { flex: 1; min-width: 0; height: 100vh; }
+html #lock { display: flex; flex-direction: column; width: 90%; max-width: 400px; margin: auto; padding: 30px; }
+html #app { flex: 1; min-height: 0; }
+#log p { white-space: pre-wrap; }
+input, button { font: inherit; }
+#adi-banner { top: 20px; bottom: auto !important; }
+@media (max-width: 768px) {
+  html body { flex-direction: column; }
+  html #sidebar { width: 100%; max-height: 35vh; }
+  html #main-container { height: auto; min-height: 0; }
+}
