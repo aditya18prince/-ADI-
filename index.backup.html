@@ -93,14 +93,43 @@ window.ADI = {
   run: command
 };
 
+// Any reply with | a | b | lines is drawn as a real table
+function fillWithTables(box, msg) {
+  let table = null;
+  for (const line of msg.split("\n")) {
+    const row = line.trim();
+    if (row.length > 2 && row.startsWith("|") && row.endsWith("|")) {
+      if (/^[|\s:\-]+$/.test(row)) continue;
+      const header = !table;
+      if (header) {
+        table = document.createElement("table");
+        table.style.cssText = "border-collapse:collapse;margin:8px 0";
+        box.append(table);
+      }
+      const tr = table.insertRow();
+      if (header) tr.style.cssText = "background:#0e639c;font-weight:bold";
+      for (const value of row.slice(1, -1).split("|")) {
+        const td = tr.insertCell();
+        td.textContent = value.trim().replace(/\*\*/g, "");
+        td.style.cssText = "padding:6px 14px;border:1px solid #4a5a75";
+      }
+    } else {
+      table = null;
+      box.append(line + "\n");
+    }
+  }
+}
+
 function show(msg, isUser = false) {
   const p = document.createElement("p");
   if (isUser) {
     p.setAttribute("data-sender", "user");
   }
-  p.textContent = msg;
+  if (isUser) p.textContent = msg;
+  else fillWithTables(p, msg);
   const targetLog = $("log");
   targetLog.append(p);
+  if (msg !== "Welcome back." && msg !== "Unlocked.") remember(msg, isUser);
   targetLog.scrollTop = targetLog.scrollHeight;
   if (!keys.gem || $("app").hidden) {
     const msgEl = $("msg");
@@ -210,16 +239,30 @@ async function login() {
   done("Unlocked.");
 }
 
+// Read skills and theme straight from the repository, so changes show on the next refresh
+async function loadFresh() {
+  const extra = document.createElement("script");
+  extra.id = "extra";
+  try { extra.textContent = (await readFile("features.js")).code; }
+  catch { extra.src = "features.js?v=" + Date.now(); }
+  document.body.append(extra);
+  try {
+    const css = await readFile("style.css");
+    const link = document.querySelector('link[href="style.css"]');
+    if (css.sha && link) {
+      const style = document.createElement("style");
+      style.textContent = css.code;
+      link.replaceWith(style);
+    }
+  } catch {}
+}
+
 function done(message) {
   for (const id of ["pass", "gem", "git"]) $(id).value = "";
   $("lock").hidden = true;
   $("app").hidden = false;
-  if (!document.getElementById("extra")) {
-    const extra = document.createElement("script");
-    extra.id = "extra";
-    extra.src = "features.js?v=" + Date.now();
-    document.body.append(extra);
-  }
+  if (!document.getElementById("extra")) loadFresh();
+  loadChat();
   try { localStorage.removeItem("gem"); localStorage.removeItem("git"); } catch {}
   show(message);
 }
@@ -301,6 +344,43 @@ async function approve() {
   show("Saved " + pending.name + "! The website updates in 1 or 2 minutes.");
 }
 
+let stopwatchInterval = null;
+let stopwatchTime = 0;
+
+function handleStopwatch(text) {
+  const cmd = text.trim().toLowerCase();
+  if (cmd === "stopwatch" || cmd === "stopwatch start") {
+    if (!stopwatchInterval) {
+      const startTime = Date.now() - stopwatchTime;
+      stopwatchInterval = setInterval(() => {
+        stopwatchTime = Date.now() - startTime;
+      }, 100);
+    }
+    ADI.say("Stopwatch started.");
+    return true;
+  }
+  if (cmd === "stopwatch stop") {
+    if (stopwatchInterval) {
+      clearInterval(stopwatchInterval);
+      stopwatchInterval = null;
+    }
+    const secs = (stopwatchTime / 1000).toFixed(1);
+    ADI.say(`Stopwatch stopped at ${secs} seconds.`);
+    return true;
+  }
+  if (cmd === "stopwatch reset") {
+    if (stopwatchInterval) {
+      clearInterval(stopwatchInterval);
+      stopwatchInterval = null;
+    }
+    stopwatchTime = 0;
+    ADI.say("Stopwatch reset.");
+    return true;
+  }
+  return false;
+}
+ADI.addHandler(handleStopwatch);
+
 async function privateData(word, text) {
   if (!keys.git) throw new Error("That is private. Please log in first.");
   const file = await readFile("data.txt", "adi-private");
@@ -358,7 +438,72 @@ async function updateMemory(add, drop) {
   show([...added.map(f => "Remembered: " + f), ...removed.map(f => "Forgot: " + f)].join("\n"));
 }
 
+// Real randomness, shown as a table
+function rollChance(detail) {
+  const parts = detail.match(/^(\d+)\s+(.+)$/);
+  if (!parts) return ADI.say("Tell me what to toss and how many times.");
+  const times = Math.max(1, Math.min(Number(parts[1]), 10000));
+  const items = parts[2].split(",").map(p => p.split("=")).map(([name, w]) => ({ name: name.trim(), weight: Number(w) > 0 ? Number(w) : 1, count: 0 }));
+  const total = items.reduce((sum, item) => sum + item.weight, 0);
+  for (let i = 0; i < times; i++) {
+    let pick = Math.random() * total;
+    (items.find(item => (pick -= item.weight) < 0) || items[items.length - 1]).count++;
+  }
+  const table = document.createElement("table");
+  table.style.cssText = "border-collapse:collapse;flex-shrink:0;align-self:flex-start;background:#1f2a3a;color:#fff";
+  const rows = [["Result", "Count", "Share", "Chart"],
+    ...items.map(item => [item.name, item.count, (item.count * 100 / times).toFixed(1) + "%", "█".repeat(Math.round(item.count * 20 / times))]),
+    ["Total", times, "100%", ""]];
+  rows.forEach((cells, index) => {
+    const row = table.insertRow();
+    if (index === 0) row.style.cssText = "background:#0e639c;font-weight:bold";
+    for (const value of cells) {
+      const cell = row.insertCell();
+      cell.textContent = value;
+      cell.style.cssText = "padding:8px 18px;text-align:center;border-bottom:1px solid #34425a";
+    }
+  });
+  $("log").append(table);
+  remember(rows.map(r => r.join(" | ")).join("\n"), false);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+// The chat belongs to ADI, so every AI sees the same conversation, even after a refresh
+let chatReady = Promise.resolve();
+let saving = Promise.resolve();
+let saveTimer;
+
+function remember(msg, isUser) {
+  if (!keys.git || /password|passcode|\botp\b|aadhaar|cvv|api key|token|\d{12,}/i.test(msg)) return;
+  const history = ADI.history || (ADI.history = []);
+  history.push((isUser ? "User: " : "ADI: ") + msg.slice(0, 600));
+  history.splice(0, history.length - 30);
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveChat, 1500);
+}
+
+function saveChat() {
+  const text = JSON.stringify(ADI.history || []);
+  saving = saving.then(async () => {
+    const file = await readFile("chat.json", "adi-private");
+    await writeFile("chat.json", text, file.sha, "ADI: chat", "adi-private");
+  }).catch(() => {});
+}
+
+function loadChat() {
+  chatReady = readFile("chat.json", "adi-private")
+    .then(file => { ADI.history = JSON.parse(file.code || "[]"); })
+    .catch(() => {});
+}
+
 async function command(text) {
+  await chatReady;
+  if (text.trim().toLowerCase() === "clear chat") {
+    ADI.history = [];
+    saveChat();
+    $("log").textContent = "";
+    return;
+  }
   show(text, true);
   if (text.trim().toLowerCase() === "test backup") {
     return askGroq("Say hello in one short line.").then(a => ADI.say(a)).catch(e => show(e.message));
@@ -366,12 +511,12 @@ async function command(text) {
   const idea = ADI.idea;
   ADI.idea = null;
   if (idea && /^(yes|ya|yeah|yep|ok|okay|sure|do it|go ahead)\b[\s!.]*$/i.test(text.trim())) {
-    return propose("features.js", idea).catch(e => show("Something went wrong. " + e.message));
+    return propose(idea.file, idea.change).catch(e => show("Something went wrong. " + e.message));
   }
   try {
     const [first, name, ...rest] = text.trim().split(/\s+/);
     const word = first.toLowerCase();
-        if (word === "search" && name) return await webSearch(text.trim().slice(6).trim());
+    if (word === "search" && name) return await webSearch(text.trim().slice(6).trim());
     if (word === "mydata" && !name) return await privateData(word);
     if ((word === "remember" || word === "ask" || word === "forget") && name) return await privateData(word, text.trim().slice(word.length).trim());
     if (word === "upgrade") return await propose("features.js", text.trim().slice(8));
@@ -384,13 +529,16 @@ async function command(text) {
       return ADI.say(file.sha ? file.code : "No file called " + name);
     }
     if ((word === "create" || word === "edit") && name && name.includes(".")) return await propose(name, rest.join(" ") || "Create a sensible starting file");
-    if (ADI.handlers.some(fn => fn(text))) return;
-    const past = ADI.history || (ADI.history = []);
+    if (ADI.handlers.some(fn => fn(text))) {
+      return;
+    }
+    const past = (ADI.history || []).slice(0, -1); // earlier chat, without this message
     const notes = keys.git ? (await readFile("data.txt", "adi-private")).code : "";
     const reply = await askAI(`You are ADI, a sharp, capable personal assistant like Jarvis. Think carefully, give accurate and useful answers, explain in simple words, give detail when the question needs it, and say when you are not sure. You CAN change your own website and files (the user approves each change).
 If the user's latest message asks you to do one of these, reply with ONLY one line:
 DO: edit style.css <change>    (colours, theme, how you look)
 DO: edit index.html <change>   (layout, buttons, login, core behaviour)
+DO: chance <times> <outcome=weight, outcome=weight>   (ANY coin toss, dice roll or random pick; never invent results. Two coins: DO: chance 10 Two heads=1, One of each=2, Two tails=1)
 DO: search <query>             (news, prices, weather or anything recent)
 DO: upgrade <new feature>      (a new skill)
 DO: create <file.ext> <what it should contain>
@@ -400,29 +548,37 @@ You also manage long-term memory yourself. Understand casual language, slang, ty
 REMEMBER: <a short lasting fact about the user from their latest message>
 FORGET: <the exact saved note line that is now wrong, replaced or no longer wanted>
 Remember only things useful weeks from now, never passing moods, questions, examples, passwords, keys, bank or ID numbers. Do not repeat notes already saved.
+Code is written only after the user agrees to your plan. So make <change> a full description, and after a DO line for edit, upgrade or create, add one line:
+TIP: <one useful improvement they could include>
+If they reply with changes or accept your tip, send a new DO line that includes them. New skills must use DO: upgrade, never index.html.
+Read short follow-ups like "now a coin", "again" or "20 times" using the chat so far. When a table is asked for or would help, answer directly with a markdown table (| col | col |); a table is never a reason for a DO line. Use DO: edit, DO: create or DO: upgrade ONLY when the user clearly asks to change ADI itself, and DO: search only when fresh information is needed.
 Also notice your own weak points. Only if you could not do what the user wanted, and a small new skill in the browser would fix it, add one line:
 WEAK: <the skill to build, in one sentence>
 ` + "User's saved notes:\n" + notes + "\n\nChat so far:\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
     const lines = reply.split("\n");
     const picked = tag => lines.filter(l => l.trim().startsWith(tag)).map(l => l.trim().slice(tag.length).trim()).filter(Boolean);
     const add = picked("REMEMBER:"), drop = picked("FORGET:");
-    const answer = lines.filter(l => !/^\s*(REMEMBER|FORGET|WEAK):/.test(l)).join("\n").trim();
+    const answer = lines.filter(l => !/^\s*(REMEMBER|FORGET|WEAK|TIP):/.test(l)).join("\n").trim();
     if (add.length || drop.length) await updateMemory(add, drop);
     const idea = picked("WEAK:")[0];
-    if (idea) {
-      ADI.idea = idea;
+    if (idea && !answer.startsWith("DO: ")) {
+      ADI.idea = { file: "features.js", change: idea };
       setTimeout(() => show("I was weak there. I can upgrade myself: " + idea + "\nSay yes and I will write the code for you to approve."), 0);
     }
-    past.push("User: " + text, "ADI: " + answer);
-    past.splice(0, past.length - 20);
-    const action = answer.match(/^DO: (edit|upgrade|create|remember|forget|search) (.+)$/);
+    const action = answer.match(/^DO: (edit|upgrade|create|remember|forget|search|chance) (.+)$/);
     if (!action) return answer ? ADI.say(answer) : undefined;
     const [, verb, detail] = action;
+    // never plan code changes unless the message actually asks for one
+    if (["edit", "upgrade", "create"].includes(verb) && !/\b(add|create|build|change|edit|upgrade|update|remove|feature|file|theme|colou?r|yes|ya)\b/i.test(text)) {
+      return ADI.say(await askAI("Answer directly in plain text. Do not plan or change any code.\nChat so far:\n" + past.join("\n") + "\nUser: " + text));
+    }
     if (verb === "search") return await webSearch(detail);
+    if (verb === "chance") return rollChance(detail);
     if (verb === "remember" || verb === "forget") return await privateData(verb, detail);
-    if (verb === "upgrade") return await propose("features.js", detail);
-    const [file, ...change] = detail.split(" ");
-    await propose(file, change.join(" "));
+    const [file, ...change] = verb === "upgrade" ? ["features.js", detail] : detail.split(" ");
+    ADI.idea = { file, change: change.join(" ") };
+    const tip = picked("TIP:")[0];
+    ADI.say("My plan (" + file + "): " + ADI.idea.change + (tip ? "\n\nIdea to make it better: " + tip : "") + "\n\nSay yes to write the code, or tell me what to change.");
   } catch (e) {
     show("Something went wrong. " + e.message);
   }
