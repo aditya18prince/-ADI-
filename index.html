@@ -295,7 +295,7 @@ async function command(text) {
     const [first, name, ...rest] = text.trim().split(/\s+/);
     const word = first.toLowerCase();
         if (word === "search" && name) {
-            const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+            const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": keys.gem },
         body: JSON.stringify({ contents: [{ parts: [{ text: text.trim().slice(6).trim() }] }], tools: [{ google_search: {} }] })
