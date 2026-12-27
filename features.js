@@ -404,3 +404,22 @@
 
   document.body.appendChild(voiceBtn);
 })();
+// ADI's own brain: answers without Google
+ADI.addHandler(text => {
+  const t = text.trim().toLowerCase().replace(/\?+$/, "");
+  const learned = JSON.parse(localStorage.getItem("adi-brain") || "{}");
+  const lesson = text.match(/^teach (.+?)\s*=\s*(.+)$/i);
+  let reply;
+  if (lesson) {
+    learned[lesson[1].toLowerCase().replace(/\?+$/, "")] = lesson[2];
+    localStorage.setItem("adi-brain", JSON.stringify(learned));
+    reply = "Learned it.";
+  } else if (Object.hasOwn(learned, t)) reply = learned[t];
+  else if (t === "time") reply = new Date().toLocaleTimeString();
+  else if (t === "date") reply = new Date().toDateString();
+  else if (/^[\d\s.+\-*\/()]+$/.test(t) && /\d\s*[+\-*\/]/.test(t)) {
+    try { reply = String(Function("return " + t)()); } catch { return false; }
+  }
+  if (reply) ADI.say(reply);
+  return Boolean(reply);
+});
