@@ -902,3 +902,22 @@ ADI.addHandler(text => {
   if (reply) ADI.say(reply);
   return Boolean(reply);
 });
+// Real random dice and coins
+ADI.handlers.unshift(text => {
+  const t = text.toLowerCase();
+  const dice = /\b(dice|die)\b/.test(t) && /\b(roll|throw)\b/.test(t);
+  const coin = /\bcoin\b/.test(t) && /\b(flip|toss)\b/.test(t);
+  if (!dice && !coin) return false;
+  const times = Math.min(Number((t.match(/(\d+)\s*times/) || [])[1]) || 1, 10000);
+  const percent = t.match(/(\d+)\s*(?:%|percent)\s*(heads|tails)/);
+  let heads = 0.5;
+  if (percent) heads = percent[2] === "heads" ? percent[1] / 100 : 1 - percent[1] / 100;
+  const counts = dice ? { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 } : { Heads: 0, Tails: 0 };
+  for (let i = 0; i < times; i++) {
+    const result = dice ? 1 + Math.floor(Math.random() * 6) : (Math.random() < heads ? "Heads" : "Tails");
+    counts[result]++;
+  }
+  const rows = Object.entries(counts).map(([face, n]) => `${face}  |  ${n}  |  ${(n * 100 / times).toFixed(1)}%`);
+  ADI.say(`Result  |  Count  |  Share\n${rows.join("\n")}\nTotal: ${times}`);
+  return true;
+});
