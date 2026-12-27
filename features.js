@@ -350,11 +350,9 @@
     const fontMatch = lower.match(/^font\s+(.+)$/i);
     if (fontMatch) {
       const fontNameRaw = fontMatch[1].trim();
-      // Capitalize each word nicely for Google Fonts query, or keep standard encoding
       const formattedFontName = fontNameRaw.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
       const urlEncodedName = fontNameRaw.split(/\s+/).join('+');
 
-      // Dynamically load Google Font via stylesheet
       let fontLink = document.getElementById('adi-dynamic-font-link');
       if (!fontLink) {
         fontLink = document.createElement('link');
@@ -364,7 +362,6 @@
       }
       fontLink.href = `https://fonts.googleapis.com/css2?family=${urlEncodedName}&display=swap`;
 
-      // Apply to whole page including inputs and buttons via comprehensive CSS override rule
       let fontStyle = document.getElementById('adi-font-style');
       if (!fontStyle) {
         fontStyle = document.createElement('style');
@@ -377,7 +374,6 @@
         }
       `;
 
-      // Show sample "hlo i am ADI" in it
       let sampleModal = document.getElementById('adi-font-sample');
       if (!sampleModal) {
         sampleModal = document.createElement('div');
@@ -420,7 +416,6 @@
     return false;
   });
 
-  // Workspace mock state
   const adiFiles = {
     'index.js': '// Main entry point\nconsole.log("ADI Workspace Active");',
     'styles.css': '/* Main styles */\nbody { background: #121212; color: #fff; }',
@@ -433,7 +428,6 @@
     panel.id = 'adi-workspace-panel';
     panel.style.cssText = 'position:fixed;top:60px;left:60px;width:720px;height:450px;background:#1e1e1e;color:#fff;border-radius:10px;z-index:10006;font-family:sans-serif;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:flex;flex-direction:column;overflow:hidden;border:1px solid #444;';
 
-    // Header
     const header = document.createElement('div');
     header.style.cssText = 'background:#007bff;padding:10px 15px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;';
     header.innerHTML = '<span>ADI Multi-File Workspace & Simultaneous Editor</span>';
@@ -445,11 +439,9 @@
     header.appendChild(closeBtn);
     panel.appendChild(header);
 
-    // Body container: Sidebar + Editor area
     const bodyContainer = document.createElement('div');
     bodyContainer.style.cssText = 'display:flex;flex:1;overflow:hidden;';
 
-    // File Sidebar
     const sidebar = document.createElement('div');
     sidebar.style.cssText = 'width:200px;background:#252526;border-right:1px solid #333;display:flex;flex-direction:column;';
     
@@ -470,7 +462,6 @@
 
     bodyContainer.appendChild(sidebar);
 
-    // Editor Area
     const editorArea = document.createElement('div');
     editorArea.style.cssText = 'flex:1;display:flex;flex-direction:column;background:#1e1e1e;';
 
@@ -486,13 +477,11 @@
     panel.appendChild(bodyContainer);
     document.body.appendChild(panel);
 
-    // Render logic functions
     function renderFiles() {
       fileListContainer.innerHTML = '';
       editorTabs.innerHTML = '';
 
       Object.keys(adiFiles).forEach(filename => {
-        // Sidebar item
         const item = document.createElement('div');
         item.style.cssText = `padding:10px 15px;font-size:13px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2a2a2a;${filename === currentActiveFile ? 'background:#37373d;color:#fff;font-weight:bold;' : 'color:#ccc;'}`;
         item.innerHTML = `<span>${filename}</span>`;
@@ -502,7 +491,6 @@
         };
         fileListContainer.appendChild(item);
 
-        // Top tab
         const tab = document.createElement('div');
         tab.style.cssText = `padding:0 15px;height:100%;display:flex;align-items:center;font-size:12px;cursor:pointer;border-right:1px solid #333;${filename === currentActiveFile ? 'background:#1e1e1e;color:#fff;border-top:2px solid #007bff;' : 'background:#2d2d2d;color:#888;'}`;
         tab.innerHTML = `<span>${filename}</span>`;
@@ -516,7 +504,6 @@
       codeTextarea.value = adiFiles[currentActiveFile] || '';
     }
 
-    // Save changes concurrently as user types
     codeTextarea.oninput = function() {
       adiFiles[currentActiveFile] = codeTextarea.value;
     };
@@ -556,7 +543,6 @@
     return false;
   });
 
-  // Create Live Status Panel & Memory Viewer UI
   function createStatusPanel() {
     const panel = document.createElement('div');
     panel.id = 'adi-status-panel';
@@ -593,9 +579,93 @@
     document.body.appendChild(panel);
   }
 
-  // Dice Rolls & Coin Flip Ratio Table feature handler
+  // Persistent Stats / Probability state variables
+  let coinCounts = { Heads: 0, Tails: 0 };
+  let totalCoins = 0;
+  let diceCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+  let totalDice = 0;
+  let globalUpdateStatsFn = null;
+
+  // Dice Rolls & Coin Flip Ratio Table feature handler (supports casual text requests & table commands)
   window.ADI.addHandler(function(text) {
     const lower = text.toLowerCase().trim();
+
+    // Check for casual voice/text requests like "flip 10 times", "flip a coin 50 times", "roll a dice 100 times", "70 percent heads"
+    const flipMatch = lower.match(/(?:flip|toss)(?:\s+(?:a|coin))?(?:\s+(?:a\s+)コイン)?\s+(?:(\d+)\s*(?:times?)?|(\d+)\s*percent\s+heads?)/i) || 
+                      lower.match(/^(\d+)\s+flips?$/i) ||
+                      lower.match(/^flip\s+(\d+)$/i);
+
+    if (flipMatch || lower === 'flip coin' || lower === 'flip a coin') {
+      let count = 1;
+      let forcedHeadsProb = null;
+
+      if (lower.includes('percent') || lower.includes('%')) {
+        const pctMatch = lower.match(/(\d+)\s*(?:percent|%)/);
+        if (pctMatch) {
+          forcedHeadsProb = parseInt(pctMatch[1], 10) / 100;
+        }
+      } else {
+        const numMatch = lower.match(/\d+/);
+        if (numMatch && !lower.startsWith('stats') && !lower.startsWith('dice')) {
+          count = parseInt(numMatch[0], 10);
+        }
+      }
+
+      for (let i = 0; i < count; i++) {
+        let outcome;
+        if (forcedHeadsProb !== null) {
+          outcome = Math.random() < forcedHeadsProb ? 'Heads' : 'Tails';
+        } else {
+          outcome = Math.random() < 0.5 ? 'Heads' : 'Tails';
+        }
+        coinCounts[outcome]++;
+        totalCoins++;
+      }
+
+      if (globalUpdateStatsFn) globalUpdateStatsFn();
+      
+      // Ensure panel is visible to show results
+      let panel = document.getElementById('adi-stats-panel');
+      if (!panel) {
+        createStatsPanel();
+      } else {
+        panel.style.display = 'flex';
+      }
+
+      window.ADI.say(`Flipped coin ${count} time(s). Check the stats table.`);
+      return true;
+    }
+
+    const rollMatch = lower.match(/(?:roll)(?:\s+(?:a|dice|die))?\s+(\d+)\s*(?:times?)?/i) ||
+                      lower.match(/^(\d+)\s+(?:rolls|dice|dies)$/i) ||
+                      lower.match(/^roll\s+(\d+)$/i);
+
+    if (rollMatch || lower === 'roll dice' || lower === 'roll a dice') {
+      let count = 1;
+      const numMatch = lower.match(/\d+/);
+      if (numMatch && !lower.startsWith('stats') && !lower.startsWith('coin')) {
+        count = parseInt(numMatch[0], 10);
+      }
+
+      for (let i = 0; i < count; i++) {
+        const outcome = Math.floor(Math.random() * 6) + 1;
+        diceCounts[outcome]++;
+        totalDice++;
+      }
+
+      if (globalUpdateStatsFn) globalUpdateStatsFn();
+
+      let panel = document.getElementById('adi-stats-panel');
+      if (!panel) {
+        createStatsPanel();
+      } else {
+        panel.style.display = 'flex';
+      }
+
+      window.ADI.say(`Rolled dice ${count} time(s). Check the stats table.`);
+      return true;
+    }
+
     if (lower === 'stats table' || lower === 'dice stats' || lower === 'coin stats' || lower === 'ratios' || lower === 'stats') {
       const panel = document.getElementById('adi-stats-panel');
       if (panel) {
@@ -607,6 +677,7 @@
       }
       return true;
     }
+
     return false;
   });
 
@@ -630,14 +701,6 @@
     const content = document.createElement('div');
     content.style.cssText = 'padding:15px;display:flex;flex-direction:column;gap:15px;max-height:400px;overflow-y:auto;';
 
-    // Simulation state tracking
-    const coinCounts = { Heads: 0, Tails: 0 };
-    let totalCoins = 0;
-
-    const diceCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-    let totalDice = 0;
-
-    // Controls container
     const controlsRow = document.createElement('div');
     controlsRow.style.cssText = 'display:flex;gap:10px;justify-content:center;';
 
@@ -677,7 +740,7 @@
           <th style="padding:6px;">Ratio (%)</th>
         </tr>
       </thead>
-      <tbody id="adi-coin-tbody">
+      <tbody>
         <tr><td style="padding:6px;">Heads</td><td id="adi-coin-heads-count" style="padding:6px;">0</td><td id="adi-coin-heads-ratio" style="padding:6px;">0.0%</td></tr>
         <tr><td style="padding:6px;">Tails</td><td id="adi-coin-tails-count" style="padding:6px;">0</td><td id="adi-coin-tails-ratio" style="padding:6px;">0.0%</td></tr>
       </tbody>
@@ -721,37 +784,41 @@
     document.body.appendChild(panel);
 
     // Update UI Function
-    function updateStatsDisplay() {
-      // Update Coin stats
-      document.getElementById('adi-coin-heads-count').textContent = coinCounts.Heads;
-      document.getElementById('adi-coin-tails-count').textContent = coinCounts.Tails;
+    globalUpdateStatsFn = function() {
+      const hCountEl = document.getElementById('adi-coin-heads-count');
+      const tCountEl = document.getElementById('adi-coin-tails-count');
+      if (!hCountEl || !tCountEl) return;
+
+      hCountEl.textContent = coinCounts.Heads;
+      tCountEl.textContent = coinCounts.Tails;
       
       const headsRatio = totalCoins > 0 ? ((coinCounts.Heads / totalCoins) * 100).toFixed(1) : '0.0';
       const tailsRatio = totalCoins > 0 ? ((coinCounts.Tails / totalCoins) * 100).toFixed(1) : '0.0';
       document.getElementById('adi-coin-heads-ratio').textContent = `${headsRatio}%`;
       document.getElementById('adi-coin-tails-ratio').textContent = `${tailsRatio}%`;
 
-      // Update Dice stats
       for (let i = 1; i <= 6; i++) {
         document.getElementById(`adi-dice-${i}-count`).textContent = diceCounts[i];
         const ratio = totalDice > 0 ? ((diceCounts[i] / totalDice) * 100).toFixed(1) : '0.0';
         document.getElementById(`adi-dice-${i}-ratio`).textContent = `${ratio}%`;
       }
-    }
+    };
+
+    globalUpdateStatsFn();
 
     // Event Handlers
     flipCoinBtn.onclick = function() {
       const outcome = Math.random() < 0.5 ? 'Heads' : 'Tails';
       coinCounts[outcome]++;
       totalCoins++;
-      updateStatsDisplay();
+      globalUpdateStatsFn();
     };
 
     rollDiceBtn.onclick = function() {
       const outcome = Math.floor(Math.random() * 6) + 1;
       diceCounts[outcome]++;
       totalDice++;
-      updateStatsDisplay();
+      globalUpdateStatsFn();
     };
 
     resetStatsBtn.onclick = function() {
@@ -762,7 +829,7 @@
         diceCounts[i] = 0;
       }
       totalDice = 0;
-      updateStatsDisplay();
+      globalUpdateStatsFn();
     };
   }
 
