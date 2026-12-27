@@ -210,16 +210,29 @@ async function login() {
   done("Unlocked.");
 }
 
+// Read skills and theme straight from the repository, so changes show on the next refresh
+async function loadFresh() {
+  const extra = document.createElement("script");
+  extra.id = "extra";
+  try { extra.textContent = (await readFile("features.js")).code; }
+  catch { extra.src = "features.js?v=" + Date.now(); }
+  document.body.append(extra);
+  try {
+    const css = await readFile("style.css");
+    const link = document.querySelector('link[href="style.css"]');
+    if (css.sha && link) {
+      const style = document.createElement("style");
+      style.textContent = css.code;
+      link.replaceWith(style);
+    }
+  } catch {}
+}
+
 function done(message) {
   for (const id of ["pass", "gem", "git"]) $(id).value = "";
   $("lock").hidden = true;
   $("app").hidden = false;
-  if (!document.getElementById("extra")) {
-    const extra = document.createElement("script");
-    extra.id = "extra";
-    extra.src = "features.js?v=" + Date.now();
-    document.body.append(extra);
-  }
+  if (!document.getElementById("extra")) loadFresh();
   try { localStorage.removeItem("gem"); localStorage.removeItem("git"); } catch {}
   show(message);
 }
@@ -403,7 +416,7 @@ async function command(text) {
   const idea = ADI.idea;
   ADI.idea = null;
   if (idea && /^(yes|ya|yeah|yep|ok|okay|sure|do it|go ahead)\b[\s!.]*$/i.test(text.trim())) {
-    return propose("features.js", idea).catch(e => show("Something went wrong. " + e.message));
+    return propose(idea.file, idea.change).catch(e => show("Something went wrong. " + e.message));
   }
   try {
     const [first, name, ...rest] = text.trim().split(/\s+/);
@@ -437,17 +450,20 @@ You also manage long-term memory yourself. Understand casual language, slang, ty
 REMEMBER: <a short lasting fact about the user from their latest message>
 FORGET: <the exact saved note line that is now wrong, replaced or no longer wanted>
 Remember only things useful weeks from now, never passing moods, questions, examples, passwords, keys, bank or ID numbers. Do not repeat notes already saved.
+Code is written only after the user agrees to your plan. So make <change> a full description, and after a DO line for edit, upgrade or create, add one line:
+TIP: <one useful improvement they could include>
+If they reply with changes or accept your tip, send a new DO line that includes them. New skills must use DO: upgrade, never index.html.
 Also notice your own weak points. Only if you could not do what the user wanted, and a small new skill in the browser would fix it, add one line:
 WEAK: <the skill to build, in one sentence>
 ` + "User's saved notes:\n" + notes + "\n\nChat so far:\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
     const lines = reply.split("\n");
     const picked = tag => lines.filter(l => l.trim().startsWith(tag)).map(l => l.trim().slice(tag.length).trim()).filter(Boolean);
     const add = picked("REMEMBER:"), drop = picked("FORGET:");
-    const answer = lines.filter(l => !/^\s*(REMEMBER|FORGET|WEAK):/.test(l)).join("\n").trim();
+    const answer = lines.filter(l => !/^\s*(REMEMBER|FORGET|WEAK|TIP):/.test(l)).join("\n").trim();
     if (add.length || drop.length) await updateMemory(add, drop);
     const idea = picked("WEAK:")[0];
     if (idea) {
-      ADI.idea = idea;
+      ADI.idea = { file: "features.js", change: idea };
       setTimeout(() => show("I was weak there. I can upgrade myself: " + idea + "\nSay yes and I will write the code for you to approve."), 0);
     }
     past.push("User: " + text, "ADI: " + answer);
@@ -457,9 +473,10 @@ WEAK: <the skill to build, in one sentence>
     const [, verb, detail] = action;
     if (verb === "search") return await webSearch(detail);
     if (verb === "remember" || verb === "forget") return await privateData(verb, detail);
-    if (verb === "upgrade") return await propose("features.js", detail);
-    const [file, ...change] = detail.split(" ");
-    await propose(file, change.join(" "));
+    const [file, ...change] = verb === "upgrade" ? ["features.js", detail] : detail.split(" ");
+    ADI.idea = { file, change: change.join(" ") };
+    const tip = picked("TIP:")[0];
+    ADI.say("My plan (" + file + "): " + ADI.idea.change + (tip ? "\n\nIdea to make it better: " + tip : "") + "\n\nSay yes to write the code, or tell me what to change.");
   } catch (e) {
     show("Something went wrong. " + e.message);
   }
