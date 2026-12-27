@@ -833,6 +833,174 @@
     };
   }
 
+  // Live Milestone Counter & Age Tracker Widget feature handler
+  window.ADI.addHandler(function(text) {
+    const lower = text.toLowerCase().trim();
+    if (lower === 'milestone' || lower === 'milestones' || lower === 'age tracker' || lower === 'age') {
+      const panel = document.getElementById('adi-milestone-panel');
+      if (panel) {
+        panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+        window.ADI.say('Toggled ADI Milestone & Age Tracker.');
+      } else {
+        createMilestonePanel();
+        window.ADI.say('Opened ADI Milestone & Age Tracker.');
+      }
+      return true;
+    }
+    return false;
+  });
+
+  // Milestone & Age Tracker Panel Creation & Live Ticker
+  let milestoneTimer = null;
+
+  function createMilestonePanel() {
+    const panel = document.createElement('div');
+    panel.id = 'adi-milestone-panel';
+    panel.style.cssText = 'position:fixed;top:120px;right:60px;width:360px;background:#1e1e1e;color:#fff;border-radius:12px;z-index:10008;font-family:sans-serif;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:flex;flex-direction:column;overflow:hidden;border:1px solid #444;';
+
+    const header = document.createElement('div');
+    header.style.cssText = 'background:#007bff;padding:12px 15px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;';
+    header.innerHTML = '<span>ADI Age & Milestone Tracker</span>';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = '×';
+    closeBtn.style.cssText = 'background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer;';
+    closeBtn.onclick = () => { 
+      panel.style.display = 'none'; 
+      if (milestoneTimer) clearInterval(milestoneTimer);
+    };
+    header.appendChild(closeBtn);
+    panel.appendChild(header);
+
+    const content = document.createElement('div');
+    content.style.cssText = 'padding:15px;display:flex;flex-direction:column;gap:12px;max-height:420px;overflow-y:auto;';
+
+    // Birth / Target Date Input Section
+    const configSection = document.createElement('div');
+    configSection.style.cssText = 'background:#252526;padding:10px;border-radius:8px;border:1px solid #333;display:flex;flex-direction:column;gap:6px;';
+    
+    const configLabel = document.createElement('label');
+    configLabel.style.cssText = 'font-size:12px;color:#00bcd4;font-weight:bold;text-transform:uppercase;letter-spacing:1px;';
+    configLabel.textContent = 'Set Base Birth / Target Date:';
+    configSection.appendChild(configLabel);
+
+    const dateInputRow = document.createElement('div');
+    dateInputRow.style.cssText = 'display:flex;gap:6px;';
+
+    const dateInput = document.createElement('input');
+    dateInput.type = 'datetime-local';
+    // Default to 25 years ago or a sample date
+    const defaultDate = new Date();
+    defaultDate.setFullYear(defaultDate.getFullYear() - 25);
+    dateInput.value = defaultDate.toISOString().slice(0, 16);
+    dateInput.style.cssText = 'flex:1;background:#1e1e1e;color:#fff;border:1px solid #555;padding:6px;border-radius:4px;font-size:12px;';
+    dateInputRow.appendChild(dateInput);
+
+    configSection.appendChild(dateInputRow);
+    content.appendChild(configSection);
+
+    // Live Age Breakdown Display
+    const ageSection = document.createElement('div');
+    ageSection.style.cssText = 'background:#252526;padding:12px;border-radius:8px;border:1px solid #333;';
+    
+    const ageTitle = document.createElement('div');
+    ageTitle.style.cssText = 'font-size:12px;color:#00bcd4;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-weight:bold;';
+    ageTitle.textContent = 'Live Age Breakdown';
+    ageSection.appendChild(ageTitle);
+
+    const ageDisplay = document.createElement('div');
+    ageDisplay.style.cssText = 'font-size:13px;line-height:1.6;font-family:monospace;color:#ddd;';
+    ageDisplay.innerHTML = 'Calculating...';
+    ageSection.appendChild(ageDisplay);
+    content.appendChild(ageSection);
+
+    // Milestones Section
+    const msSection = document.createElement('div');
+    msSection.style.cssText = 'background:#252526;padding:12px;border-radius:8px;border:1px solid #333;';
+    
+    const msTitle = document.createElement('div');
+    msTitle.style.cssText = 'font-size:12px;color:#00bcd4;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-weight:bold;';
+    msTitle.textContent = 'Upcoming Milestones';
+    msSection.appendChild(msTitle);
+
+    const msDisplay = document.createElement('div');
+    msDisplay.style.cssText = 'font-size:12px;line-height:1.5;color:#ccc;';
+    msDisplay.innerHTML = 'Analyzing milestones...';
+    msSection.appendChild(msDisplay);
+    content.appendChild(msSection);
+
+    panel.appendChild(content);
+    document.body.appendChild(panel);
+
+    function updateTracker() {
+      const targetVal = dateInput.value;
+      if (!targetVal) return;
+
+      const birthDate = new Date(targetVal);
+      const now = new Date();
+      const diffMs = now - birthDate;
+
+      if (isNaN(diffMs)) return;
+
+      const isFuture = diffMs < 0;
+      const absMs = Math.abs(diffMs);
+
+      const totalSecs = Math.floor(absMs / 1000);
+      const totalMins = Math.floor(totalSecs / 60);
+      const totalHours = Math.floor(totalMins / 60);
+      const totalDays = Math.floor(totalHours / 24);
+      const totalWeeks = Math.floor(totalDays / 7);
+
+      // Approximate years, months, days
+      let years = now.getFullYear() - birthDate.getFullYear();
+      let months = now.getMonth() - birthDate.getMonth();
+      let days = now.getDate() - birthDate.getDate();
+
+      if (days < 0) {
+        months--;
+        const prevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+        days += prevMonth.getDate();
+      }
+      if (months < 0) {
+        years--;
+        months += 12;
+      }
+
+      if (isFuture) {
+        ageDisplay.innerHTML = `<span style="color:#e0a800;">Time until target:</span><br/>• ${totalDays} days, ${totalHours % 24} hours away`;
+        msDisplay.innerHTML = `Target is set in the future.`;
+        return;
+      }
+
+      ageDisplay.innerHTML = `
+        • <strong>${years}</strong> years, <strong>${months}</strong> months, <strong>${days}</strong> days<br/>
+        • Total Days: <strong>${totalDays.toLocaleString()}</strong> days<br/>
+        • Total Weeks: <strong>${totalWeeks.toLocaleString()}</strong> weeks<br/>
+        • Total Hours: <strong>${totalHours.toLocaleString()}</strong> hrs<br/>
+        • Total Seconds: <span style="color:#a6e22e;font-weight:bold;">${totalSecs.toLocaleString()}</span>
+      `;
+
+      // Next Milestones calculations
+      // e.g., Next Billion Seconds, 10,000 Days, Next Birthday year
+      const nextBillionSecs = Math.ceil(totalSecs / 1000000000) * 1000000000;
+      const secsToBillion = nextBillionSecs - totalSecs;
+      const daysToBillion = (secsToBillion / 86400).toFixed(1);
+
+      const next10kDays = Math.ceil(totalDays / 10000) * 10000;
+      const daysTo10k = next10kDays - totalDays;
+
+      msDisplay.innerHTML = `
+        • <strong>${next10kDays.toLocaleString()} Days Alive:</strong> in ${daysTo10k} days<br/>
+        • <strong>Billion Second Club (${(nextBillionSecs/1e9).toFixed(0)}B secs):</strong> in ~${daysToBillion} days<br/>
+        • <strong>Next Age Milestone:</strong> Age ${years + 1}
+      `;
+    }
+
+    updateTracker();
+    milestoneTimer = setInterval(updateTracker, 1000);
+    dateInput.oninput = updateTracker;
+  }
+
   // Add a persistent Voice Command button to document.body
   const voiceBtn = document.createElement('button');
   voiceBtn.id = 'adi-voice-btn';
