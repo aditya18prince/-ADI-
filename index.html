@@ -312,6 +312,18 @@ async function webSearch(query) {
   ADI.say(answer + "\n\nSources:\n" + found.map(r => r.url).join("\n"));
 }
 
+async function updateMemory(add, drop) {
+  const file = await readFile("data.txt", "adi-private");
+  const old = file.code.split("\n").filter(Boolean);
+  const secret = /password|passcode|\botp\b|\bpin\b|aadhaar|\bpan\b|cvv|api key|token|\d{8,}/i;
+  const removed = old.filter(line => drop.includes(line.trim()));
+  const kept = old.filter(line => !removed.includes(line));
+  const added = add.filter(fact => !secret.test(fact) && !kept.includes(fact));
+  if (!added.length && !removed.length) return;
+  await writeFile("data.txt", kept.concat(added).join("\n"), file.sha, "ADI: memory", "adi-private");
+  show([...added.map(f => "Remembered: " + f), ...removed.map(f => "Forgot: " + f)].join("\n"));
+}
+
 async function command(text) {
   show(text, true);
   try {
@@ -341,14 +353,21 @@ DO: search <query>             (news, prices, weather or anything recent)
 DO: upgrade <new feature>      (a new skill)
 DO: create <file.ext> <what it should contain>
 DO: edit <file.ext> <change>
-DO: remember <fact>            (only if they ask you to remember it)
-DO: forget <one key word from the note>   (delete saved notes)
 Otherwise answer properly in plain text without markdown symbols like ### or **, and never claim you did something you did not do.
+You also manage long-term memory yourself. Understand casual language, slang, typos and mixed languages. After your reply (or your DO line), only when needed, add lines exactly like these:
+REMEMBER: <a short lasting fact about the user from their latest message>
+FORGET: <the exact saved note line that is now wrong, replaced or no longer wanted>
+Remember only things useful weeks from now, never passing moods, questions, examples, passwords, keys, bank or ID numbers. Do not repeat notes already saved.
 ` + "User's saved notes:\n" + notes + "\n\nChat so far:\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
-    past.push("User: " + text, "ADI: " + reply);
+    const lines = reply.split("\n");
+    const picked = tag => lines.filter(l => l.trim().startsWith(tag)).map(l => l.trim().slice(tag.length).trim()).filter(Boolean);
+    const add = picked("REMEMBER:"), drop = picked("FORGET:");
+    const answer = lines.filter(l => !/^\s*(REMEMBER|FORGET):/.test(l)).join("\n").trim();
+    if (add.length || drop.length) await updateMemory(add, drop);
+    past.push("User: " + text, "ADI: " + answer);
     past.splice(0, past.length - 20);
-    const action = reply.trim().match(/^DO: (edit|upgrade|create|remember|forget|search) (.+)$/);
-    if (!action) return ADI.say(reply);
+    const action = answer.match(/^DO: (edit|upgrade|create|remember|forget|search) (.+)$/);
+    if (!action) return answer ? ADI.say(answer) : undefined;
     const [, verb, detail] = action;
     if (verb === "search") return await webSearch(detail);
     if (verb === "remember" || verb === "forget") return await privateData(verb, detail);
