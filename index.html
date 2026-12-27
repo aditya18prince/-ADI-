@@ -301,6 +301,43 @@ async function approve() {
   show("Saved " + pending.name + "! The website updates in 1 or 2 minutes.");
 }
 
+let stopwatchInterval = null;
+let stopwatchTime = 0;
+
+function handleStopwatch(text) {
+  const cmd = text.trim().toLowerCase();
+  if (cmd === "stopwatch" || cmd === "stopwatch start") {
+    if (!stopwatchInterval) {
+      const startTime = Date.now() - stopwatchTime;
+      stopwatchInterval = setInterval(() => {
+        stopwatchTime = Date.now() - startTime;
+      }, 100);
+    }
+    ADI.say("Stopwatch started.");
+    return true;
+  }
+  if (cmd === "stopwatch stop") {
+    if (stopwatchInterval) {
+      clearInterval(stopwatchInterval);
+      stopwatchInterval = null;
+    }
+    const secs = (stopwatchTime / 1000).toFixed(1);
+    ADI.say(`Stopwatch stopped at ${secs} seconds.`);
+    return true;
+  }
+  if (cmd === "stopwatch reset") {
+    if (stopwatchInterval) {
+      clearInterval(stopwatchInterval);
+      stopwatchInterval = null;
+    }
+    stopwatchTime = 0;
+    ADI.say("Stopwatch reset.");
+    return true;
+  }
+  return false;
+}
+ADI.addHandler(handleStopwatch);
+
 async function privateData(word, text) {
   if (!keys.git) throw new Error("That is private. Please log in first.");
   const file = await readFile("data.txt", "adi-private");
@@ -371,7 +408,7 @@ async function command(text) {
   try {
     const [first, name, ...rest] = text.trim().split(/\s+/);
     const word = first.toLowerCase();
-        if (word === "search" && name) return await webSearch(text.trim().slice(6).trim());
+    if (word === "search" && name) return await webSearch(text.trim().slice(6).trim());
     if (word === "mydata" && !name) return await privateData(word);
     if ((word === "remember" || word === "ask" || word === "forget") && name) return await privateData(word, text.trim().slice(word.length).trim());
     if (word === "upgrade") return await propose("features.js", text.trim().slice(8));
