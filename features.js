@@ -92,6 +92,245 @@
     return false;
   });
 
+  // Stopwatch and Timer Interactive UI feature handler
+  window.ADI.addHandler(function(text) {
+    const lower = text.toLowerCase().trim();
+    if (lower === 'stopwatch' || lower === 'stopwatch and timer') {
+      const panel = document.getElementById('adi-stopwatch-panel');
+      if (panel) {
+        panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+        window.ADI.say('Toggled ADI Stopwatch & Timer.');
+      } else {
+        createStopwatchPanel();
+        window.ADI.say('Opened ADI Stopwatch & Timer.');
+      }
+      return true;
+    }
+    return false;
+  });
+
+  // Stopwatch & Timer Panel Creation
+  let swInterval = null;
+  let swTime = 0; // in milliseconds
+  let swRunning = false;
+
+  let tmInterval = null;
+  let tmTime = 0; // in seconds remaining
+  let tmRunning = false;
+
+  function formatTimeMS(ms) {
+    const totalSecs = Math.floor(ms / 1000);
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    const millis = Math.floor((ms % 1000) / 10);
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(millis).padStart(2, '0')}`;
+  }
+
+  function formatTimeSecs(totalSecs) {
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function createStopwatchPanel() {
+    const panel = document.createElement('div');
+    panel.id = 'adi-stopwatch-panel';
+    panel.style.cssText = 'position:fixed;bottom:80px;right:20px;width:340px;background:#1e1e1e;color:#fff;border-radius:12px;z-index:10005;font-family:sans-serif;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:flex;flex-direction:column;overflow:hidden;border:1px solid #444;';
+
+    // Header
+    const header = document.createElement('div');
+    header.style.cssText = 'background:#007bff;padding:12px 15px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;';
+    header.innerHTML = '<span>ADI Stopwatch & Timer</span>';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = '×';
+    closeBtn.style.cssText = 'background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer;';
+    closeBtn.onclick = () => { panel.style.display = 'none'; };
+    header.appendChild(closeBtn);
+    panel.appendChild(header);
+
+    // Body container
+    const content = document.createElement('div');
+    content.style.cssText = 'padding:15px;display:flex;flex-direction:column;gap:15px;';
+
+    // --- STOPWATCH SECTION ---
+    const swSection = document.createElement('div');
+    swSection.style.cssText = 'background:#252526;padding:12px;border-radius:8px;border:1px solid #333;text-align:center;';
+    
+    const swTitle = document.createElement('div');
+    swTitle.style.cssText = 'font-size:12px;color:#00bcd4;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;';
+    swTitle.textContent = 'Stopwatch';
+    swSection.appendChild(swTitle);
+
+    const swDisplay = document.createElement('div');
+    swDisplay.style.cssText = 'font-size:32px;font-family:monospace;font-weight:bold;margin-bottom:12px;color:#fff;';
+    swDisplay.textContent = '00:00.00';
+    swSection.appendChild(swDisplay);
+
+    const swBtnRow = document.createElement('div');
+    swBtnRow.style.cssText = 'display:flex;justify-content:center;gap:8px;';
+
+    const swStartBtn = document.createElement('button');
+    swStartBtn.textContent = 'Start';
+    swStartBtn.style.cssText = 'background:#28a745;color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-weight:bold;';
+
+    const swStopBtn = document.createElement('button');
+    swStopBtn.textContent = 'Stop';
+    swStopBtn.style.cssText = 'background:#dc3545;color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-weight:bold;';
+
+    const swResetBtn = document.createElement('button');
+    swResetBtn.textContent = 'Reset';
+    swResetBtn.style.cssText = 'background:#6c757d;color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-weight:bold;';
+
+    swBtnRow.appendChild(swStartBtn);
+    swBtnRow.appendChild(swStopBtn);
+    swBtnRow.appendChild(swResetBtn);
+    swSection.appendChild(swBtnRow);
+    content.appendChild(swSection);
+
+    // --- TIMER SECTION ---
+    const tmSection = document.createElement('div');
+    tmSection.style.cssText = 'background:#252526;padding:12px;border-radius:8px;border:1px solid #333;text-align:center;';
+    
+    const tmTitle = document.createElement('div');
+    tmTitle.style.cssText = 'font-size:12px;color:#00bcd4;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;';
+    tmTitle.textContent = 'Countdown Timer';
+    tmSection.appendChild(tmTitle);
+
+    const tmInputRow = document.createElement('div');
+    tmInputRow.style.cssText = 'display:flex;justify-content:center;gap:6px;margin-bottom:8px;';
+    
+    const tmInput = document.createElement('input');
+    tmInput.type = 'number';
+    tmInput.min = '1';
+    tmInput.value = '60';
+    tmInput.style.cssText = 'width:70px;background:#1e1e1e;color:#fff;border:1px solid #555;padding:4px 8px;border-radius:4px;text-align:center;font-size:14px;';
+    tmInputRow.appendChild(tmInput);
+
+    const tmUnitSelect = document.createElement('select');
+    tmUnitSelect.style.cssText = 'background:#1e1e1e;color:#fff;border:1px solid #555;padding:4px 8px;border-radius:4px;font-size:14px;';
+    tmUnitSelect.innerHTML = '<option value="secs">Seconds</option><option value="mins" selected>Minutes</option>';
+    tmInputRow.appendChild(tmUnitSelect);
+    tmSection.appendChild(tmInputRow);
+
+    const tmDisplay = document.createElement('div');
+    tmDisplay.style.cssText = 'font-size:32px;font-family:monospace;font-weight:bold;margin-bottom:12px;color:#fff;';
+    tmDisplay.textContent = '01:00';
+    tmSection.appendChild(tmDisplay);
+
+    const tmBtnRow = document.createElement('div');
+    tmBtnRow.style.cssText = 'display:flex;justify-content:center;gap:8px;';
+
+    const tmStartBtn = document.createElement('button');
+    tmStartBtn.textContent = 'Start';
+    tmStartBtn.style.cssText = 'background:#28a745;color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-weight:bold;';
+
+    const tmStopBtn = document.createElement('button');
+    tmStopBtn.textContent = 'Stop';
+    tmStopBtn.style.cssText = 'background:#dc3545;color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-weight:bold;';
+
+    const tmResetBtn = document.createElement('button');
+    tmResetBtn.textContent = 'Reset';
+    tmResetBtn.style.cssText = 'background:#6c757d;color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-weight:bold;';
+
+    tmBtnRow.appendChild(tmStartBtn);
+    tmBtnRow.appendChild(tmStopBtn);
+    tmBtnRow.appendChild(tmResetBtn);
+    tmSection.appendChild(tmBtnRow);
+    content.appendChild(tmSection);
+
+    panel.appendChild(content);
+    document.body.appendChild(panel);
+
+    // Stopwatch Controls Logic
+    swStartBtn.onclick = function() {
+      if (!swRunning) {
+        swRunning = true;
+        let lastTime = Date.now() - swTime;
+        swInterval = setInterval(() => {
+          swTime = Date.now() - lastTime;
+          swDisplay.textContent = formatTimeMS(swTime);
+        }, 30);
+      }
+    };
+
+    swStopBtn.onclick = function() {
+      if (swRunning) {
+        swRunning = false;
+        clearInterval(swInterval);
+      }
+    };
+
+    swResetBtn.onclick = function() {
+      swRunning = false;
+      clearInterval(swInterval);
+      swTime = 0;
+      swDisplay.textContent = formatTimeMS(0);
+    };
+
+    // Timer Controls Logic
+    function getSelectedTimerSeconds() {
+      const val = parseInt(tmInput.value, 10) || 0;
+      return tmUnitSelect.value === 'mins' ? val * 60 : val;
+    }
+
+    tmTime = getSelectedTimerSeconds();
+    tmDisplay.textContent = formatTimeSecs(tmTime);
+
+    tmInput.oninput = function() {
+      if (!tmRunning) {
+        tmTime = getSelectedTimerSeconds();
+        tmDisplay.textContent = formatTimeSecs(tmTime);
+      }
+    };
+
+    tmUnitSelect.onchange = function() {
+      if (!tmRunning) {
+        tmTime = getSelectedTimerSeconds();
+        tmDisplay.textContent = formatTimeSecs(tmTime);
+      }
+    };
+
+    tmStartBtn.onclick = function() {
+      if (!tmRunning && tmTime > 0) {
+        tmRunning = true;
+        tmInput.disabled = true;
+        tmUnitSelect.disabled = true;
+        tmInterval = setInterval(() => {
+          if (tmTime > 0) {
+            tmTime--;
+            tmDisplay.textContent = formatTimeSecs(tmTime);
+          }
+          if (tmTime <= 0) {
+            tmRunning = false;
+            clearInterval(tmInterval);
+            tmInput.disabled = false;
+            tmUnitSelect.disabled = false;
+            window.ADI.say("Countdown timer finished!");
+          }
+        }, 1000);
+      }
+    };
+
+    tmStopBtn.onclick = function() {
+      if (tmRunning) {
+        tmRunning = false;
+        clearInterval(tmInterval);
+        tmInput.disabled = false;
+        tmUnitSelect.disabled = false;
+      }
+    };
+
+    tmResetBtn.onclick = function() {
+      tmRunning = false;
+      clearInterval(tmInterval);
+      tmInput.disabled = false;
+      tmUnitSelect.disabled = false;
+      tmTime = getSelectedTimerSeconds();
+      tmDisplay.textContent = formatTimeSecs(tmTime);
+    };
+  }
+
   // Font customization feature handler
   window.ADI.addHandler(function(text) {
     const lower = text.toLowerCase().trim();
