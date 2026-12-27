@@ -57,6 +57,19 @@
     };
   }
 
+  // Google Search feature handler
+  window.ADI.addHandler(function(text) {
+    const lower = text.toLowerCase().trim();
+    const match = lower.match(/^google\s+(.+)$/i);
+    if (match) {
+      const query = match[1].trim();
+      window.ADI.say(`Searching Google for ${query}...`);
+      window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, '_blank');
+      return true;
+    }
+    return false;
+  });
+
   // Timer feature handler
   window.ADI.addHandler(function(text) {
     const lower = text.toLowerCase();
