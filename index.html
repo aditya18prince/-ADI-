@@ -46,7 +46,10 @@ body{display:flex;height:100vh;margin:0;font-family:sans-serif;background:#1e1e1
       <button onclick="ADI.run('mydata')">🔒 My Private Data</button>
     </div>
   </div>
-  <div id="logout-container" style="margin-top:20px;"></div>
+  <div style="margin-top:20px;display:flex;flex-direction:column;gap:10px;">
+    <input id="sidebar-notes" type="text" placeholder="Custom notes..." autocomplete="off" style="width:100%;padding:8px;box-sizing:border-box;border-radius:4px;border:1px solid #444;background:#2d2d2d;color:#fff;outline:none;">
+    <div id="logout-container"></div>
+  </div>
 </div>
 
 <div id="main-container">
