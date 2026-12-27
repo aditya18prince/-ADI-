@@ -291,12 +291,19 @@ async function privateData(word, text) {
 
 async function webSearch(query) {
   if (!keys.gem) throw new Error("Please log in first.");
-  show("ADI: Searching the web...");
+  let searchKey = localStorage.getItem("adi-search-key");
+  if (!searchKey) {
+    searchKey = (prompt("Paste your Tavily key (needed once on this device)") || "").trim();
+    if (!searchKey) throw new Error("Search needs a Tavily key.");
+    localStorage.setItem("adi-search-key", searchKey);
+  }
+  show("Searching the web...");
   const res = await fetch("https://api.tavily.com/search", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Tavily-Access-Mode": "keyless" },
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + searchKey },
     body: JSON.stringify({ query, max_results: 5 })
   });
+  if (res.status === 401) localStorage.removeItem("adi-search-key");
   if (!res.ok) throw new Error("Web search failed with error " + res.status);
   const found = (await res.json()).results || [];
   if (!found.length) return ADI.say("I found nothing for that.");
@@ -370,7 +377,7 @@ $("no").onclick = () => { $("review").hidden = true; show("Rejected. Nothing cha
 const out = document.createElement("button");
 out.textContent = "Log out";
 out.style.cssText = "width:100%;padding:10px;background:#d32f2f;color:#fff;border:0;border-radius:4px;cursor:pointer;";
-out.onclick = () => { localStorage.removeItem("adi-session"); location.reload(); };
+out.onclick = () => { localStorage.removeItem("adi-session"); localStorage.removeItem("adi-search-key"); location.reload(); };
 const finish = done;
 done = message => {
   localStorage.setItem("adi-session", JSON.stringify(keys));
