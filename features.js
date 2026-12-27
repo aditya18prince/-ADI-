@@ -593,6 +593,179 @@
     document.body.appendChild(panel);
   }
 
+  // Dice Rolls & Coin Flip Ratio Table feature handler
+  window.ADI.addHandler(function(text) {
+    const lower = text.toLowerCase().trim();
+    if (lower === 'stats table' || lower === 'dice stats' || lower === 'coin stats' || lower === 'ratios' || lower === 'stats') {
+      const panel = document.getElementById('adi-stats-panel');
+      if (panel) {
+        panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+        window.ADI.say('Toggled ADI Stats & Probability Table.');
+      } else {
+        createStatsPanel();
+        window.ADI.say('Opened ADI Stats & Probability Table.');
+      }
+      return true;
+    }
+    return false;
+  });
+
+  // Create Stats Panel UI for Dice Rolls and Coin Flips
+  function createStatsPanel() {
+    const panel = document.createElement('div');
+    panel.id = 'adi-stats-panel';
+    panel.style.cssText = 'position:fixed;top:100px;left:100px;width:420px;background:#1e1e1e;color:#fff;border-radius:12px;z-index:10007;font-family:sans-serif;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:flex;flex-direction:column;overflow:hidden;border:1px solid #444;';
+
+    const header = document.createElement('div');
+    header.style.cssText = 'background:#007bff;padding:12px 15px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;';
+    header.innerHTML = '<span>ADI Probability & Stats Table</span>';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = '×';
+    closeBtn.style.cssText = 'background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer;';
+    closeBtn.onclick = () => { panel.style.display = 'none'; };
+    header.appendChild(closeBtn);
+    panel.appendChild(header);
+
+    const content = document.createElement('div');
+    content.style.cssText = 'padding:15px;display:flex;flex-direction:column;gap:15px;max-height:400px;overflow-y:auto;';
+
+    // Simulation state tracking
+    const coinCounts = { Heads: 0, Tails: 0 };
+    let totalCoins = 0;
+
+    const diceCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+    let totalDice = 0;
+
+    // Controls container
+    const controlsRow = document.createElement('div');
+    controlsRow.style.cssText = 'display:flex;gap:10px;justify-content:center;';
+
+    const flipCoinBtn = document.createElement('button');
+    flipCoinBtn.textContent = 'Flip Coin 🪙';
+    flipCoinBtn.style.cssText = 'background:#28a745;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-size:13px;flex:1;';
+
+    const rollDiceBtn = document.createElement('button');
+    rollDiceBtn.textContent = 'Roll Dice 🎲';
+    rollDiceBtn.style.cssText = 'background:#17a2b8;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-size:13px;flex:1;';
+
+    const resetStatsBtn = document.createElement('button');
+    resetStatsBtn.textContent = 'Reset Data';
+    resetStatsBtn.style.cssText = 'background:#6c757d;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-size:13px;';
+
+    controlsRow.appendChild(flipCoinBtn);
+    controlsRow.appendChild(rollDiceBtn);
+    controlsRow.appendChild(resetStatsBtn);
+    content.appendChild(controlsRow);
+
+    // --- COIN FLIP SECTION ---
+    const coinSection = document.createElement('div');
+    coinSection.style.cssText = 'background:#252526;padding:12px;border-radius:8px;border:1px solid #333;';
+    
+    const coinTitle = document.createElement('div');
+    coinTitle.style.cssText = 'font-size:12px;color:#00bcd4;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-weight:bold;';
+    coinTitle.textContent = 'Coin Flip Ratios';
+    coinSection.appendChild(coinTitle);
+
+    const coinTable = document.createElement('table');
+    coinTable.style.cssText = 'width:100%;border-collapse:collapse;text-align:left;font-size:13px;';
+    coinTable.innerHTML = `
+      <thead>
+        <tr style="border-bottom:1px solid #444;color:#aaa;">
+          <th style="padding:6px;">Outcome</th>
+          <th style="padding:6px;">Count</th>
+          <th style="padding:6px;">Ratio (%)</th>
+        </tr>
+      </thead>
+      <tbody id="adi-coin-tbody">
+        <tr><td style="padding:6px;">Heads</td><td id="adi-coin-heads-count" style="padding:6px;">0</td><td id="adi-coin-heads-ratio" style="padding:6px;">0.0%</td></tr>
+        <tr><td style="padding:6px;">Tails</td><td id="adi-coin-tails-count" style="padding:6px;">0</td><td id="adi-coin-tails-ratio" style="padding:6px;">0.0%</td></tr>
+      </tbody>
+    `;
+    coinSection.appendChild(coinTable);
+    content.appendChild(coinSection);
+
+    // --- DICE ROLLS SECTION ---
+    const diceSection = document.createElement('div');
+    diceSection.style.cssText = 'background:#252526;padding:12px;border-radius:8px;border:1px solid #333;';
+    
+    const diceTitle = document.createElement('div');
+    diceTitle.style.cssText = 'font-size:12px;color:#00bcd4;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-weight:bold;';
+    diceTitle.textContent = 'Dice Roll Ratios (6-Sided)';
+    diceSection.appendChild(diceTitle);
+
+    const diceTable = document.createElement('table');
+    diceTable.style.cssText = 'width:100%;border-collapse:collapse;text-align:left;font-size:13px;';
+    
+    let diceTbodyHTML = '';
+    for (let i = 1; i <= 6; i++) {
+      diceTbodyHTML += `<tr style="border-bottom:1px solid #2a2a2a;"><td style="padding:5px;">Face ${i}</td><td id="adi-dice-${i}-count" style="padding:5px;">0</td><td id="adi-dice-${i}-ratio" style="padding:5px;">0.0%</td></tr>`;
+    }
+
+    diceTable.innerHTML = `
+      <thead>
+        <tr style="border-bottom:1px solid #444;color:#aaa;">
+          <th style="padding:6px;">Outcome</th>
+          <th style="padding:6px;">Count</th>
+          <th style="padding:6px;">Ratio (%)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${diceTbodyHTML}
+      </tbody>
+    `;
+    diceSection.appendChild(diceTable);
+    content.appendChild(diceSection);
+
+    panel.appendChild(content);
+    document.body.appendChild(panel);
+
+    // Update UI Function
+    function updateStatsDisplay() {
+      // Update Coin stats
+      document.getElementById('adi-coin-heads-count').textContent = coinCounts.Heads;
+      document.getElementById('adi-coin-tails-count').textContent = coinCounts.Tails;
+      
+      const headsRatio = totalCoins > 0 ? ((coinCounts.Heads / totalCoins) * 100).toFixed(1) : '0.0';
+      const tailsRatio = totalCoins > 0 ? ((coinCounts.Tails / totalCoins) * 100).toFixed(1) : '0.0';
+      document.getElementById('adi-coin-heads-ratio').textContent = `${headsRatio}%`;
+      document.getElementById('adi-coin-tails-ratio').textContent = `${tailsRatio}%`;
+
+      // Update Dice stats
+      for (let i = 1; i <= 6; i++) {
+        document.getElementById(`adi-dice-${i}-count`).textContent = diceCounts[i];
+        const ratio = totalDice > 0 ? ((diceCounts[i] / totalDice) * 100).toFixed(1) : '0.0';
+        document.getElementById(`adi-dice-${i}-ratio`).textContent = `${ratio}%`;
+      }
+    }
+
+    // Event Handlers
+    flipCoinBtn.onclick = function() {
+      const outcome = Math.random() < 0.5 ? 'Heads' : 'Tails';
+      coinCounts[outcome]++;
+      totalCoins++;
+      updateStatsDisplay();
+    };
+
+    rollDiceBtn.onclick = function() {
+      const outcome = Math.floor(Math.random() * 6) + 1;
+      diceCounts[outcome]++;
+      totalDice++;
+      updateStatsDisplay();
+    };
+
+    resetStatsBtn.onclick = function() {
+      coinCounts.Heads = 0;
+      coinCounts.Tails = 0;
+      totalCoins = 0;
+      for (let i = 1; i <= 6; i++) {
+        diceCounts[i] = 0;
+      }
+      totalDice = 0;
+      updateStatsDisplay();
+    };
+  }
+
   // Add a persistent Voice Command button to document.body
   const voiceBtn = document.createElement('button');
   voiceBtn.id = 'adi-voice-btn';
