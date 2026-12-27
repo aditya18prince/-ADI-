@@ -917,7 +917,24 @@ ADI.handlers.unshift(text => {
     const result = dice ? 1 + Math.floor(Math.random() * 6) : (Math.random() < heads ? "Heads" : "Tails");
     counts[result]++;
   }
-  const rows = Object.entries(counts).map(([face, n]) => `${face}  |  ${n}  |  ${(n * 100 / times).toFixed(1)}%`);
-  ADI.say(`Result  |  Count  |  Share\n${rows.join("\n")}\nTotal: ${times}`);
+    const table = document.createElement("table");
+  table.style.cssText = "border-collapse:collapse;min-width:320px;flex-shrink:0;align-self:flex-start;background:#1f2a3a;border-radius:12px;overflow:hidden;color:#fff";
+  const addRow = (cells, style) => {
+    const row = table.insertRow();
+    row.style.cssText = style;
+    for (const value of cells) {
+      const cell = row.insertCell();
+      cell.textContent = value;
+      cell.style.cssText = "padding:8px 18px;text-align:center;border-bottom:1px solid #34425a";
+    }
+  };
+  addRow([dice ? "🎲 Face" : "🪙 Side", "Count", "Share", "Chart"], "background:#0e639c;font-weight:bold");
+  for (const [face, n] of Object.entries(counts)) {
+    addRow([face, n, (n * 100 / times).toFixed(1) + "%", "█".repeat(Math.round(n * 20 / times))], "color:#8fe3ff");
+  }
+  addRow(["Total", times, "100%", ""], "font-weight:bold");
+  const log = document.getElementById("log");
+  log.append(table);
+  log.scrollTop = log.scrollHeight;
   return true;
 });
