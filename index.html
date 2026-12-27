@@ -93,12 +93,40 @@ window.ADI = {
   run: command
 };
 
+// Any reply with | a | b | lines is drawn as a real table
+function fillWithTables(box, msg) {
+  let table = null;
+  for (const line of msg.split("\n")) {
+    const row = line.trim();
+    if (row.length > 2 && row.startsWith("|") && row.endsWith("|")) {
+      if (/^[|\s:\-]+$/.test(row)) continue;
+      const header = !table;
+      if (header) {
+        table = document.createElement("table");
+        table.style.cssText = "border-collapse:collapse;margin:8px 0";
+        box.append(table);
+      }
+      const tr = table.insertRow();
+      if (header) tr.style.cssText = "background:#0e639c;font-weight:bold";
+      for (const value of row.slice(1, -1).split("|")) {
+        const td = tr.insertCell();
+        td.textContent = value.trim().replace(/\*\*/g, "");
+        td.style.cssText = "padding:6px 14px;border:1px solid #4a5a75";
+      }
+    } else {
+      table = null;
+      box.append(line + "\n");
+    }
+  }
+}
+
 function show(msg, isUser = false) {
   const p = document.createElement("p");
   if (isUser) {
     p.setAttribute("data-sender", "user");
   }
-  p.textContent = msg;
+  if (isUser) p.textContent = msg;
+  else fillWithTables(p, msg);
   const targetLog = $("log");
   targetLog.append(p);
   if (msg !== "Welcome back." && msg !== "Unlocked.") remember(msg, isUser);
@@ -523,7 +551,7 @@ Remember only things useful weeks from now, never passing moods, questions, exam
 Code is written only after the user agrees to your plan. So make <change> a full description, and after a DO line for edit, upgrade or create, add one line:
 TIP: <one useful improvement they could include>
 If they reply with changes or accept your tip, send a new DO line that includes them. New skills must use DO: upgrade, never index.html.
-Read short follow-ups like "now a coin", "again" or "20 times" using the chat so far. Use DO: edit or DO: upgrade ONLY when the user clearly asks to change ADI itself, and DO: search only when fresh information is needed.
+Read short follow-ups like "now a coin", "again" or "20 times" using the chat so far. When a table is asked for or would help, answer directly with a markdown table (| col | col |); a table is never a reason for a DO line. Use DO: edit, DO: create or DO: upgrade ONLY when the user clearly asks to change ADI itself, and DO: search only when fresh information is needed.
 Also notice your own weak points. Only if you could not do what the user wanted, and a small new skill in the browser would fix it, add one line:
 WEAK: <the skill to build, in one sentence>
 ` + "User's saved notes:\n" + notes + "\n\nChat so far:\n" + past.join("\n") + "\nUser: " + text + "\nADI:");
@@ -541,7 +569,7 @@ WEAK: <the skill to build, in one sentence>
     if (!action) return answer ? ADI.say(answer) : undefined;
     const [, verb, detail] = action;
     // never plan code changes unless the message actually asks for one
-    if (["edit", "upgrade", "create"].includes(verb) && !/\b(add|make|create|build|change|edit|upgrade|update|remove|want|need|feature|theme|colou?r|yes|ya)\b/i.test(text)) {
+    if (["edit", "upgrade", "create"].includes(verb) && !/\b(add|create|build|change|edit|upgrade|update|remove|feature|file|theme|colou?r|yes|ya)\b/i.test(text)) {
       return ADI.say(await askAI("Answer directly in plain text. Do not plan or change any code.\nChat so far:\n" + past.join("\n") + "\nUser: " + text));
     }
     if (verb === "search") return await webSearch(detail);
