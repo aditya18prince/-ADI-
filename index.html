@@ -666,7 +666,7 @@ WEAK: <the skill to build, in one sentence>
     const picked = tag => lines.filter(l => l.trim().startsWith(tag)).map(l => l.trim().slice(tag.length).trim()).filter(Boolean);
     const add = picked("REMEMBER:"), drop = picked("FORGET:");
     const answer = lines.filter(l => !/^\s*(REMEMBER|FORGET|WEAK|TIP):/.test(l)).join("\n").trim();
-    if (add.length || drop.length) await updateMemory(add, drop);
+    if (add.length || drop.length) updateMemory(add, drop).catch(() => {});
     const idea = picked("WEAK:")[0];
     if (idea && !answer.startsWith("DO: ")) {
       ADI.idea = { file: "features.js", change: idea };
