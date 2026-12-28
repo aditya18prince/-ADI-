@@ -95,7 +95,7 @@ body{display:flex;height:100vh;margin:0;font-family:sans-serif;background:#1e1e1
 
 <script>
 (() => {
-const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]; // smart first, light as backup
+const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]; // smart first
 const $ = id => document.getElementById(id);
 const owner = location.hostname.split(".")[0];
 const repo = location.pathname.split("/")[1];
@@ -678,7 +678,7 @@ WEAK: <the skill to build, in one sentence>
     if (!action) return answer ? ADI.say(answer) : undefined;
     const [, verb, detail] = action;
     // never plan code changes unless the message actually asks for one
-    if (["edit", "upgrade", "create", "build"].includes(verb) && !/\b(add|create|build|change|edit|upgrade|update|remove|feature|file|theme|colou?r|yes|ya)\b/i.test(text)) {
+    if (["edit", "upgrade", "create", "build"].includes(verb) && !/\b(add|create|build|change|edit|upgrade|update|remove|feature|fix|file|theme|colou?r|yes|ya)\b/i.test(text)) {
       return ADI.say(await askAI("Answer directly in plain text. Do not plan or change any code.\nChat so far:\n" + past.join("\n") + "\nUser: " + text));
     }
     if (verb === "search") return await webSearch(detail);
