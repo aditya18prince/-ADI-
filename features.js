@@ -981,7 +981,6 @@
       `;
 
       // Next Milestones calculations
-      // e.g., Next Billion Seconds, 10,000 Days, Next Birthday year
       const nextBillionSecs = Math.ceil(totalSecs / 1000000000) * 1000000000;
       const secsToBillion = nextBillionSecs - totalSecs;
       const daysToBillion = (secsToBillion / 86400).toFixed(1);
@@ -999,6 +998,147 @@
     updateTracker();
     milestoneTimer = setInterval(updateTracker, 1000);
     dateInput.oninput = updateTracker;
+  }
+
+  // Visual Layout Inspector Tool feature handler
+  window.ADI.addHandler(function(text) {
+    const lower = text.toLowerCase().trim();
+    if (lower === 'layout inspector' || lower === 'inspect layout' || lower === 'inspector' || lower === 'layout') {
+      const panel = document.getElementById('adi-inspector-panel');
+      if (panel) {
+        panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+        window.ADI.say('Toggled ADI Layout Inspector.');
+      } else {
+        createInspectorPanel();
+        window.ADI.say('Opened ADI Layout Inspector.');
+      }
+      return true;
+    }
+    return false;
+  });
+
+  let inspectorActive = false;
+  let inspectorHoverHandler = null;
+  let inspectorClickHandler = null;
+
+  function createInspectorPanel() {
+    const panel = document.createElement('div');
+    panel.id = 'adi-inspector-panel';
+    panel.style.cssText = 'position:fixed;bottom:140px;right:20px;width:340px;background:#1e1e1e;color:#fff;border-radius:12px;z-index:10010;font-family:sans-serif;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:flex;flex-direction:column;overflow:hidden;border:1px solid #444;';
+
+    const header = document.createElement('div');
+    header.style.cssText = 'background:#007bff;padding:12px 15px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;';
+    header.innerHTML = '<span>ADI Layout Inspector</span>';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = '×';
+    closeBtn.style.cssText = 'background:transparent;border:none;color:#fff;font-size:18px;cursor:pointer;';
+    closeBtn.onclick = () => { 
+      panel.style.display = 'none';
+      if (inspectorActive) toggleInspectorMode(false);
+    };
+    header.appendChild(closeBtn);
+    panel.appendChild(header);
+
+    const content = document.createElement('div');
+    content.style.cssText = 'padding:15px;display:flex;flex-direction:column;gap:12px;max-height:400px;overflow-y:auto;';
+
+    const toggleRow = document.createElement('div');
+    toggleRow.style.cssText = 'display:flex;gap:10px;justify-content:center;';
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.textContent = 'Enable Inspector Mode 🔍';
+    toggleBtn.style.cssText = 'background:#28a745;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-size:13px;flex:1;';
+    toggleRow.appendChild(toggleBtn);
+
+    const highlightOverflowBtn = document.createElement('button');
+    highlightOverflowBtn.textContent = 'Check Overflows ⚠️';
+    highlightOverflowBtn.style.cssText = 'background:#ffc107;color:#000;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-size:13px;';
+    toggleRow.appendChild(highlightOverflowBtn);
+
+    content.appendChild(toggleRow);
+
+    const infoBox = document.createElement('div');
+    infoBox.style.cssText = 'background:#252526;padding:12px;border-radius:8px;border:1px solid #333;font-size:12px;font-family:monospace;color:#ccc;line-height:1.5;';
+    infoBox.innerHTML = 'Click "Enable Inspector Mode", then hover or click any element on the page to diagnose sizing, padding, and overflow.';
+    content.appendChild(infoBox);
+
+    panel.appendChild(content);
+    document.body.appendChild(panel);
+
+    // Overlay element for inspection highlight box
+    let hlBox = document.getElementById('adi-hl-box');
+    if (!hlBox) {
+      hlBox = document.createElement('div');
+      hlBox.id = 'adi-hl-box';
+      hlBox.style.cssText = 'position:absolute;pointer-events:none;border:2px dashed #00bcd4;background:rgba(0,188,212,0.15);z-index:99999;display:none;transition:all 0.05s ease;';
+      document.body.appendChild(hlBox);
+    }
+
+    toggleBtn.onclick = function() {
+      inspectorActive = !inspectorActive;
+      if (inspectorActive) {
+        toggleBtn.textContent = 'Disable Inspector Mode ⏹';
+        toggleBtn.style.background = '#dc3545';
+        toggleInspectorMode(true, infoBox, hlBox);
+        window.ADI.say('Layout inspector mode enabled.');
+      } else {
+        toggleBtn.textContent = 'Enable Inspector Mode 🔍';
+        toggleBtn.style.background = '#28a745';
+        toggleInspectorMode(false, infoBox, hlBox);
+        hlBox.style.display = 'none';
+        window.ADI.say('Layout inspector mode disabled.');
+      }
+    };
+
+    highlightOverflowBtn.onclick = function() {
+      let count = 0;
+      const allElements = document.querySelectorAll('*');
+      allElements.forEach(el => {
+        if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight) {
+          if (el.id !== 'adi-inspector-panel' && !el.closest('#adi-inspector-panel')) {
+            el.style.outline = '2px solid #ff4444';
+            count++;
+          }
+        }
+      });
+      infoBox.innerHTML = `<span style="color:#ff4444;font-weight:bold;">Found ${count} elements with potential overflow issues.</span> Highlighted in red outlines.`;
+      window.ADI.say(`Found ${count} elements with potential overflows.`);
+    };
+  }
+
+  function toggleInspectorMode(enable, infoBox, hlBox) {
+    if (enable) {
+      inspectorHoverHandler = function(e) {
+        if (!inspectorActive) return;
+        const el = e.target;
+        if (el.closest('#adi-inspector-panel')) return;
+
+        const rect = el.getBoundingClientRect();
+        hlBox.style.display = 'block';
+        hlBox.style.top = (rect.top + window.scrollY) + 'px';
+        hlBox.style.left = (rect.left + window.scrollX) + 'px';
+        hlBox.style.width = rect.width + 'px';
+        hlBox.style.height = rect.height + 'px';
+
+        const computed = window.getComputedStyle(el);
+        const hasOverflow = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
+
+        infoBox.innerHTML = `
+          <strong style="color:#00bcd4;">&lt;${el.tagName.toLowerCase()}${el.id ? ' id="' + el.id + '"' : ''}${el.className ? ' class="' + el.className + '"' : ''}&gt;</strong><br/>
+          • Size: ${Math.round(rect.width)}px × ${Math.round(rect.height)}px<br/>
+          • Padding: ${computed.paddingTop}, ${computed.paddingRight}, ${computed.paddingBottom}, ${computed.paddingLeft}<br/>
+          • Display: ${computed.display} | Position: ${computed.position}<br/>
+          • Overflow: <span style="color:${hasOverflow ? '#ff4444' : '#a6e22e'};">${hasOverflow ? 'Overflow Detected ⚠️' : 'Normal'}</span>
+        `;
+      };
+
+      document.addEventListener('mouseover', inspectorHoverHandler, true);
+    } else {
+      if (inspectorHoverHandler) {
+        document.removeEventListener('mouseover', inspectorHoverHandler, true);
+      }
+    }
   }
 
   // Voice Command button next to Send
