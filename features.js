@@ -1001,55 +1001,64 @@
     dateInput.oninput = updateTracker;
   }
 
-  // Add a persistent Voice Command button to document.body
-  const voiceBtn = document.createElement('button');
-  voiceBtn.id = 'adi-voice-btn';
-  voiceBtn.innerHTML = '🎤 Voice Command';
-  voiceBtn.style.cssText = 'position:fixed;bottom:20px;left:20px;background:#007bff;color:#fff;border:none;padding:10px 16px;border-radius:20px;cursor:pointer;z-index:10000;font-family:sans-serif;box-shadow:0 2px 8px rgba(0,0,0,0.2);';
-  
-  voiceBtn.onmouseover = function () { voiceBtn.style.background = '#0056b3'; };
-  voiceBtn.onmouseout = function () { voiceBtn.style.background = '#007bff'; };
-
-  voiceBtn.onclick = function () {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      window.ADI.say('Voice recognition is not supported in this browser.');
-      return;
+  // Voice Command button next to Send
+  let voiceBtn = document.getElementById('adi-voice-btn');
+  if (!voiceBtn) {
+    voiceBtn = document.createElement('button');
+    voiceBtn.id = 'adi-voice-btn';
+    voiceBtn.type = 'button';
+    voiceBtn.title = 'Voice Command';
+    voiceBtn.textContent = '🎤';
+    voiceBtn.style.cssText = 'padding:10px 14px;background:#0e639c;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:1rem;display:inline-flex;align-items:center;justify-content:center;transition:background 0.2s;';
+    const sendBtn = document.getElementById('send');
+    if (sendBtn && sendBtn.parentNode) {
+      sendBtn.parentNode.insertBefore(voiceBtn, sendBtn.nextSibling);
     }
+  }
 
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'en-US';
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
+  if (voiceBtn) {
+    voiceBtn.onclick = function () {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        window.ADI.say('Voice recognition is not supported in this browser.');
+        return;
+      }
 
-    voiceBtn.textContent = 'Listening...';
-    voiceBtn.style.background = '#28a745';
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'en-US';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
 
-    recognition.onresult = function (event) {
-      const speechResult = event.results[0][0].transcript;
-      window.ADI.say('Heard: ' + speechResult);
-      window.ADI.run(speechResult);
+      voiceBtn.textContent = '🎙️';
+      voiceBtn.title = 'Listening...';
+      voiceBtn.style.background = '#28a745';
+
+      recognition.onresult = function (event) {
+        const speechResult = event.results[0][0].transcript;
+        window.ADI.say('Heard: ' + speechResult);
+        window.ADI.run(speechResult);
+      };
+
+      recognition.onerror = function (event) {
+        window.ADI.say('Voice error: ' + event.error);
+      };
+
+      recognition.onend = function () {
+        voiceBtn.textContent = '🎤';
+        voiceBtn.title = 'Voice Command';
+        voiceBtn.style.background = '';
+      };
+
+      try {
+        recognition.start();
+      } catch (e) {
+        window.ADI.say('Could not start voice recognition.');
+        voiceBtn.textContent = '🎤';
+        voiceBtn.title = 'Voice Command';
+        voiceBtn.style.background = '';
+      }
     };
-
-    recognition.onerror = function (event) {
-      window.ADI.say('Voice error: ' + event.error);
-    };
-
-    recognition.onend = function () {
-      voiceBtn.textContent = '🎤 Voice Command';
-      voiceBtn.style.background = '#007bff';
-    };
-
-    try {
-      recognition.start();
-    } catch (e) {
-      window.ADI.say('Could not start voice recognition.');
-      voiceBtn.textContent = '🎤 Voice Command';
-      voiceBtn.style.background = '#007bff';
-    }
-  };
-
-  document.body.appendChild(voiceBtn);
+  }
 })();
 // ADI's own brain: answers without Google
 ADI.addHandler(text => {
