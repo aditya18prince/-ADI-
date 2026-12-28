@@ -170,7 +170,7 @@ function show(msg, isUser = false) {
   wrapper.append(timeSpan);
 
   targetLog.append(wrapper);
-  if (msg !== "Welcome back." && msg !== "Unlocked.") remember(msg, isUser);
+  if (msg !== "Welcome back." && msg !== "Unlocked.") remember(msg, isUser, now);
   targetLog.scrollTop = targetLog.scrollHeight;
   if (!keys.gem || $("app").hidden) {
     const msgEl = $("msg");
@@ -516,10 +516,10 @@ let chatReady = Promise.resolve();
 let saving = Promise.resolve();
 let saveTimer;
 
-function remember(msg, isUser) {
+function remember(msg, isUser, time = Date.now()) {
   if (/password|passcode|\botp\b|aadhaar|cvv|api key|token|\d{12,}/i.test(msg)) return;
   const history = ADI.history || (ADI.history = []);
-  history.push((isUser ? "User: " : "ADI: ") + msg.slice(0, 600));
+  history.push({ text: (isUser ? "User: " : "ADI: ") + msg.slice(0, 600), time });
   history.splice(0, history.length - 30);
   try { localStorage.setItem("adi-chat-history", JSON.stringify(history)); } catch {}
   if (!keys.git) return;
@@ -540,9 +540,21 @@ function renderHistory() {
   const targetLog = $("log");
   if (!targetLog) return;
   targetLog.textContent = "";
+  lastMsgTime = 0;
   (ADI.history || []).forEach(item => {
-    const isUser = item.startsWith("User: ");
-    const text = item.replace(/^(User|ADI):\s*/, "");
+    const isObj = typeof item === "object" && item !== null;
+    const str = isObj ? item.text : item;
+    const time = isObj ? item.time : null;
+    const isUser = str.startsWith("User: ");
+    const text = str.replace(/^(User|ADI):\s*/, "");
+    if (time && (!lastMsgTime || time - lastMsgTime > 600000)) {
+      const timeHeader = document.createElement("div");
+      const d = new Date(time);
+      timeHeader.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " — " + d.toLocaleDateString();
+      timeHeader.style.cssText = "text-align:center;font-size:0.75rem;color:#888;margin:8px 0;";
+      targetLog.append(timeHeader);
+    }
+    if (time) lastMsgTime = time;
     const wrapper = document.createElement("div");
     wrapper.style.cssText = "display:flex;flex-direction:column;gap:2px;" + (isUser ? "align-items:flex-end;" : "align-items:flex-start;");
     const p = document.createElement("p");
@@ -553,6 +565,13 @@ function renderHistory() {
       fillWithTables(p, text);
     }
     wrapper.append(p);
+    if (time) {
+      const timeSpan = document.createElement("span");
+      const d = new Date(time);
+      timeSpan.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      timeSpan.style.cssText = "font-size:0.65rem;color:#888;padding:0 4px;";
+      wrapper.append(timeSpan);
+    }
     targetLog.append(wrapper);
   });
   targetLog.scrollTop = targetLog.scrollHeight;
@@ -703,7 +722,7 @@ async function command(text) {
     if (ADI.handlers.some(fn => fn(text))) {
       return;
     }
-    const past = (ADI.history || []).slice(0, -1); // earlier chat, without this message
+    const past = (ADI.history || []).map(h => typeof h === "string" ? h : h.text).slice(0, -1); // earlier chat, without this message
     const notes = keys.git ? (await readFile("data.txt", "adi-private")).code : "";
     const reply = await askAI(`You are ADI, a sharp, capable personal assistant like Jarvis. Think carefully, give accurate and useful answers, explain in simple words, give detail when the question needs it, and say when you are not sure. You CAN change your own website and files (the user approves each change).
 If the user's latest message asks you to do one of these, reply with ONLY one line:
