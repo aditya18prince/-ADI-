@@ -517,10 +517,12 @@ let saving = Promise.resolve();
 let saveTimer;
 
 function remember(msg, isUser) {
-  if (!keys.git || /password|passcode|\botp\b|aadhaar|cvv|api key|token|\d{12,}/i.test(msg)) return;
+  if (/password|passcode|\botp\b|aadhaar|cvv|api key|token|\d{12,}/i.test(msg)) return;
   const history = ADI.history || (ADI.history = []);
   history.push((isUser ? "User: " : "ADI: ") + msg.slice(0, 600));
   history.splice(0, history.length - 30);
+  try { localStorage.setItem("adi-chat-history", JSON.stringify(history)); } catch {}
+  if (!keys.git) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveChat, 1500);
 }
@@ -534,13 +536,45 @@ function saveChat() {
   }).catch(() => {});
 }
 
+function renderHistory() {
+  const targetLog = $("log");
+  if (!targetLog) return;
+  targetLog.textContent = "";
+  (ADI.history || []).forEach(item => {
+    const isUser = item.startsWith("User: ");
+    const text = item.replace(/^(User|ADI):\s*/, "");
+    const wrapper = document.createElement("div");
+    wrapper.style.cssText = "display:flex;flex-direction:column;gap:2px;" + (isUser ? "align-items:flex-end;" : "align-items:flex-start;");
+    const p = document.createElement("p");
+    if (isUser) {
+      p.setAttribute("data-sender", "user");
+      p.textContent = text;
+    } else {
+      fillWithTables(p, text);
+    }
+    wrapper.append(p);
+    targetLog.append(wrapper);
+  });
+  targetLog.scrollTop = targetLog.scrollHeight;
+}
+
 function loadChat() {
   try {
     const local = localStorage.getItem("adi-chat-history");
-    if (local) ADI.history = JSON.parse(local);
+    if (local) {
+      ADI.history = JSON.parse(local);
+      renderHistory();
+    }
   } catch {}
+  if (!keys.git) return;
   chatReady = readFile("chat.json", "adi-private")
-    .then(file => { ADI.history = JSON.parse(file.code || "[]"); try { localStorage.setItem("adi-chat-history", file.code || "[]"); } catch {} })
+    .then(file => {
+      if (file.code) {
+        ADI.history = JSON.parse(file.code);
+        try { localStorage.setItem("adi-chat-history", file.code); } catch {}
+        renderHistory();
+      }
+    })
     .catch(() => {});
 }
 
