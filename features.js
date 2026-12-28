@@ -1199,6 +1199,143 @@
       }
     };
   }
+
+  // Daily Planner Skill
+  function getPlannerTasks() {
+    try { return JSON.parse(localStorage.getItem('adi_planner_tasks') || '[]'); }
+    catch(e) { return []; }
+  }
+  function savePlannerTasks(tasks) {
+    localStorage.setItem('adi_planner_tasks', JSON.stringify(tasks));
+  }
+  function playReminderAudio() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
+      osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.15); // E5
+      osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.3); // G5
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.6);
+    } catch(e) {}
+  }
+  function checkPlannerReminders() {
+    const tasks = getPlannerTasks();
+    const now = Date.now();
+    let updated = false;
+    tasks.forEach(t => {
+      if (!t.done && !t.reminded && t.dueTs && now >= t.dueTs) {
+        t.reminded = true;
+        updated = true;
+        playReminderAudio();
+        setTimeout(() => alert('⏰ Daily Planner Reminder: ' + t.text), 50);
+      }
+    });
+    if (updated) savePlannerTasks(tasks);
+  }
+  setInterval(checkPlannerReminders, 10000);
+
+  function parsePlannerTime(str) {
+    const m = str.match(/\b(?:at|for)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i) || str.match(/\b(\d{1,2}):(\d{2})\s*(am|pm)?\b/i);
+    if (!m) return { cleanText: str.trim(), timeStr: null, dueTs: null };
+    let hrs = parseInt(m[1], 10);
+    let mins = m[2] ? parseInt(m[2], 10) : 0;
+    const ampm = m[3] ? m[3].toLowerCase() : null;
+    if (ampm === 'pm' && hrs < 12) hrs += 12;
+    if (ampm === 'am' && hrs === 12) hrs = 0;
+    const now = new Date();
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hrs, mins, 0, 0);
+    if (target.getTime() < now.getTime() - 60000) target.setDate(target.getDate() + 1);
+    const timeFormatted = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    const cleanText = str.replace(m[0], '').replace(/\s+/g, ' ').trim();
+    return { cleanText, timeStr: timeFormatted, dueTs: target.getTime() };
+  }
+
+  function renderPlannerTable(tasks) {
+    if (!tasks.length) return 'No planner tasks found.';
+    const rows = [
+      '| # | Task | Reminder Time | Status |',
+      '|---|---|---|---|'
+    ];
+    tasks.forEach((t, i) => {
+      const status = t.done ? 'Done' : 'Pending';
+      rows.push(`| ${i + 1} | ${t.text} | ${t.timeStr || '-'} | ${status} |`);
+    });
+    return rows.join('\n');
+  }
+
+  window.ADI.addHandler(function(text) {
+    const lower = text.trim().toLowerCase();
+
+    // What is left today / list tasks
+    if (/^(what('s|\s+is)\s+(left|pending)(\s+today)?|tasks|planner|show\s+tasks|to-?do\s+list|what\s+are\s+my\s+tasks)$/i.test(lower) || lower.includes('what is left today') || lower.includes("what's left today")) {
+      const tasks = getPlannerTasks();
+      const left = tasks.filter(t => !t.done);
+      if (!left.length) {
+        window.ADI.say('No pending tasks left for today! 🎉\n\n' + renderPlannerTable(tasks));
+      } else {
+        window.ADI.say(`You have ${left.length} task(s) left today:\n\n` + renderPlannerTable(tasks));
+      }
+      return true;
+    }
+
+    // Mark task done
+    const doneMatch = text.match(/^(?:mark|complete|finish)\s+(?:task\s+)?(.+?)\s+(?:as\s+)?done$/i) ||
+                      text.match(/^(?:mark\s+task\s+|done\s+|complete\s+task\s+)(.+)$/i);
+    if (doneMatch) {
+      const target = doneMatch[1].trim().toLowerCase();
+      const tasks = getPlannerTasks();
+      let found = false;
+      const idx = parseInt(target, 10);
+      if (!isNaN(idx) && idx >= 1 && idx <= tasks.length) {
+        tasks[idx - 1].done = true;
+        found = tasks[idx - 1].text;
+      } else {
+        tasks.forEach(t => {
+          if (!t.done && t.text.toLowerCase().includes(target)) {
+            t.done = true;
+            found = t.text;
+          }
+        });
+      }
+      if (found) {
+        savePlannerTasks(tasks);
+        window.ADI.say(`Marked task "${found}" as done.\n\n` + renderPlannerTable(tasks));
+      } else {
+        window.ADI.say(`Could not find an uncompleted task matching "${target}".\n\n` + renderPlannerTable(tasks));
+      }
+      return true;
+    }
+
+    // Add task / set reminder
+    const addMatch = text.match(/^(?:add\s+task|add\s+to-?do|new\s+task|set\s+a?\s*reminder(?:\s+at|\s+to)?|remind\s+me\s+to)\s+(.+)$/i);
+    if (addMatch) {
+      const raw = addMatch[1].trim();
+      const { cleanText, timeStr, dueTs } = parsePlannerTime(raw);
+      const tasks = getPlannerTasks();
+      const task = {
+        id: Date.now(),
+        text: cleanText || raw,
+        timeStr: timeStr,
+        dueTs: dueTs,
+        done: false,
+        reminded: false
+      };
+      tasks.push(task);
+      savePlannerTasks(tasks);
+      const reminderMsg = timeStr ? ` with reminder set for ${timeStr}` : '';
+      window.ADI.say(`Added task: "${task.text}"${reminderMsg}.\n\n` + renderPlannerTable(tasks));
+      return true;
+    }
+
+    return false;
+  });
 })();
 // ADI's own brain: answers without Google
 ADI.addHandler(text => {
