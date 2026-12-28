@@ -26,6 +26,7 @@ body{display:flex;height:100vh;margin:0;font-family:sans-serif;background:#1e1e1
 #text:focus{border-color:#0e639c}
 #send{padding:10px 16px;background:#0e639c;color:#fff;border:none;border-radius:4px;cursor:pointer;transition:background 0.2s}
 #send:hover{background:#1177bb}
+#adi-voice-btn:hover{background:#1177bb}
 #review{background:#252526;padding:15px;border-radius:6px;border:1px solid #444;margin-bottom:10px;box-shadow:0 4px 12px rgba(0,0,0,0.3)}
 #code{max-height:200px;overflow-y:auto;background:#1e1e1e;padding:10px;border-radius:4px;font-family:monospace;font-size:0.9rem}
 @media(max-width:768px){
@@ -39,15 +40,25 @@ body{display:flex;height:100vh;margin:0;font-family:sans-serif;background:#1e1e1
 <div id="sidebar" class="sidebar">
   <div>
     <h1>ADI</h1>
+    <div id="status-container" style="margin-bottom:15px;display:flex;flex-direction:column;gap:6px;">
+      <textarea id="sidebar-notes" placeholder="Custom notes..." autocomplete="off" style="width:100%;height:60px;resize:vertical;padding:8px;box-sizing:border-box;border-radius:4px;border:1px solid #444;background:#2d2d2d;color:#fff;outline:none;font-size:0.85rem;line-height:1.4;"></textarea>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="save-status" style="padding:4px 8px;background:#0e639c;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.75rem;">Save</button>
+        <div style="display:flex;gap:4px;align-items:center;font-size:0.75rem;color:#aaa;">
+          <span>Size:</span>
+          <input id="status-size" type="range" min="0.7" max="1.3" step="0.05" value="0.85" style="width:60px;">
+        </div>
+      </div>
+    </div>
     <p style="font-size:0.85rem;color:#aaa;line-height:1.4">Commands: files, read notes.txt, create notes.txt a to-do list, edit notes.txt add milk, upgrade, improve, edit index.html ..., undo. Private: remember ..., mydata, ask ..., forget exam</p>
     <div id="quick-actions">
       <button onclick="ADI.run('files')">📂 Files</button>
       <button onclick="ADI.run('improve')">⚡ Improve Code</button>
       <button onclick="ADI.run('mydata')">🔒 My Private Data</button>
+      <button onclick="ADI.run('clear chat')">🗑️ Clear Chat</button>
     </div>
   </div>
   <div style="margin-top:20px;display:flex;flex-direction:column;gap:10px;">
-    <input id="sidebar-notes" type="text" placeholder="Custom notes..." autocomplete="off" style="width:100%;padding:8px;box-sizing:border-box;border-radius:4px;border:1px solid #444;background:#2d2d2d;color:#fff;outline:none;">
     <div id="logout-container"></div>
   </div>
 </div>
@@ -77,6 +88,7 @@ body{display:flex;height:100vh;margin:0;font-family:sans-serif;background:#1e1e1
 <div id="input-row">
   <input id="text" placeholder="Talk to ADI"> 
   <button id="send">Send</button>
+  <button id="adi-voice-btn" type="button" title="Voice Command" style="padding:10px 14px;background:#0e639c;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:1rem;display:inline-flex;align-items:center;justify-content:center;transition:background 0.2s">🎤</button>
 </div>
 </main>
 </div>
@@ -180,7 +192,7 @@ async function askGroq(prompt) {
 async function askGoogle(prompt) {
   if (!keys.gem) throw new Error("Please log in first.");
   let problem;
-  for (const model of MODELS) {
+  for (const model of (prompt.startsWith("You are ADI") ? [...MODELS].reverse() : MODELS)) {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": keys.gem },
@@ -274,6 +286,7 @@ function done(message) {
 }
 
 async function propose(name, request) {
+  if (name === "build") return build(request);
   if (!keys.git) throw new Error("Log in first.");
   if (!/^[\w\-./]+$/.test(name) || name.includes("..")) throw new Error("Use a simple file name, like notes.txt");
   if (["vault.json", "index.backup.html"].includes(name.toLowerCase())) throw new Error(name + " is protected, so you don't get locked out.");
@@ -340,6 +353,7 @@ async function undo() {
 }
 
 async function approve() {
+  if (pending.build) return approveBuild();
   if (pending.name === "index.html") {
     const backup = await readFile("index.backup.html");
     await writeFile("index.backup.html", pending.old, backup.sha, "ADI: backup");
@@ -502,6 +516,92 @@ function loadChat() {
     .catch(() => {});
 }
 
+// Multi-file upgrades: plan, check, one approval, one commit
+async function git(path, method = "GET", body) {
+  const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/${path}`, {
+    method, cache: "no-store",
+    headers: { Authorization: "Bearer " + keys.git },
+    body: body && JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error("GitHub says " + res.status);
+  return res.json();
+}
+
+async function build(request) {
+  if (!keys.git) throw new Error("Log in first.");
+  show("Planning the change...");
+  const head = (await git("ref/heads/main")).object.sha;
+  const names = ["index.html", "features.js", "style.css"];
+  const old = {};
+  for (const name of names) old[name] = (await readFile(name)).code;
+  const reply = await askGoogle(`You improve ADI, a browser assistant on GitHub Pages. Make the requested change with small edits across as many files as needed.
+Keep every existing feature, the password lock, approval and undo. Never read or send keys or data anywhere new.
+Return ONLY JSON: {"summary":"plain words for a non-coder, with how to test it","edits":[{"file":"name","find":"exact existing text, unique in that file","replace":"new text"}]}
+For a brand new file use "find":"".
+Request: ${request}
+${names.map(n => "===== " + n + " =====\n" + old[n]).join("\n")}`);
+  const plan = JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1));
+  const files = {};
+  for (const { file, find, replace } of plan.edits) {
+    if (!/^[\w\-]+(\/[\w\-]+)*\.[a-z]+$/i.test(file) || ["vault.json", "index.backup.html"].includes(file.toLowerCase())) throw new Error("Blocked file: " + file);
+    const before = files[file] ?? old[file] ?? (await readFile(file)).code;
+    if (!find) {
+      if (before) throw new Error("It tried to overwrite all of " + file + ". Try again.");
+      files[file] = replace;
+    } else {
+      if (before.split(find).length !== 2) throw new Error("An edit did not fit " + file + ". Try again.");
+      files[file] = before.replace(find, () => replace);
+    }
+  }
+  if (!Object.keys(files).length) throw new Error("No changes were proposed.");
+  for (const [name, code] of Object.entries(files)) {
+    if (name.endsWith(".js")) new Function(code);
+    if (name.endsWith(".html")) for (const [, script] of code.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(script);
+  }
+  const page = files["index.html"];
+  if (page && ["function login", "function approve", "function undo", "function build", "askGroq", "vault.json", "</html>"].some(part => !page.includes(part))) throw new Error("That would remove important parts of ADI, so I blocked it.");
+  show("Checking the code...");
+  const changes = JSON.stringify(plan.edits);
+  const verdict = (await askGoogle(`Review these code edits to a browser assistant. Look for bugs, removed features, and anything that reads or sends passwords, keys or private data.
+Start your reply with SAFE or REJECT, then one plain sentence.
+Request: ${request}
+Edits: ${changes}`)).trim();
+  if (!/^SAFE\b/.test(verdict)) return ADI.say("I did not apply it. My check said: " + verdict);
+  const sites = text => text.match(/https?:\/\/[^\s"'`\/\\]+/g) || [];
+  const known = names.flatMap(n => sites(old[n]));
+  const added = [...new Set(Object.values(files).flatMap(sites))].filter(site => !known.includes(site));
+  pending = { build: true, files, head, request };
+  $("code").textContent = (added.length ? "WARNING, new website, reject if unsure: " + added.join(", ") + "\n\n" : "")
+    + plan.summary + "\n\nFiles: " + Object.keys(files).join(", ") + "\nCheck: " + verdict + "\n\nCode changes:\n" + changes;
+  $("review").hidden = false;
+}
+
+async function commit(tree, message, parent) {
+  const made = await git("commits", "POST", { message, tree, parents: [parent] });
+  await git("refs/heads/main", "PATCH", { sha: made.sha });
+}
+
+async function approveBuild() {
+  const { files, head, request } = pending;
+  if ((await git("ref/heads/main")).object.sha !== head) throw new Error("Files changed meanwhile. Run build again.");
+  const base = (await git("commits/" + head)).tree.sha;
+  const tree = await git("trees", "POST", { base_tree: base, tree: Object.entries(files).map(([path, content]) => ({ path, mode: "100644", type: "blob", content })) });
+  await commit(tree.sha, "ADI build: " + request, head);
+  localStorage.setItem("adi-before-build", head);
+  pending = null;
+  $("review").hidden = true;
+  show("Built! Wait for publishing, then refresh. Type: undo build, if something breaks.");
+}
+
+async function undoBuild() {
+  const before = localStorage.getItem("adi-before-build");
+  if (!before) throw new Error("No build to undo on this device.");
+  const head = (await git("ref/heads/main")).object.sha;
+  await commit((await git("commits/" + before)).tree.sha, "ADI: undo build", head);
+  localStorage.removeItem("adi-before-build");
+  ADI.say("Undone. Wait for publishing, then refresh.");
+}
+
 async function command(text) {
   await chatReady;
   if (text.trim().toLowerCase() === "clear chat") {
@@ -523,6 +623,8 @@ async function command(text) {
     const [first, name, ...rest] = text.trim().split(/\s+/);
     const word = first.toLowerCase();
     if (word === "search" && name) return await webSearch(text.trim().slice(6).trim());
+    if (word === "undo" && name === "build") return await undoBuild();
+    if (word === "build" && name) return await build(text.trim().slice(5).trim());
     if (word === "mydata" && !name) return await privateData(word);
     if ((word === "remember" || word === "ask" || word === "forget") && name) return await privateData(word, text.trim().slice(word.length).trim());
     if (word === "upgrade") return await propose("features.js", text.trim().slice(8));
@@ -545,6 +647,7 @@ If the user's latest message asks you to do one of these, reply with ONLY one li
 DO: edit style.css <change>    (colours, theme, how you look)
 DO: edit index.html <change>   (layout, buttons, login, core behaviour)
 DO: chance <times> <outcome=weight, outcome=weight>   (ANY coin toss, dice roll or random pick; never invent results. Two coins: DO: chance 10 Two heads=1, One of each=2, Two tails=1)
+DO: build <full description>   (a bigger change to ADI that may need several files)
 DO: search <query>             (news, prices, weather or anything recent)
 DO: upgrade <new feature>      (a new skill)
 DO: create <file.ext> <what it should contain>
@@ -565,23 +668,23 @@ WEAK: <the skill to build, in one sentence>
     const picked = tag => lines.filter(l => l.trim().startsWith(tag)).map(l => l.trim().slice(tag.length).trim()).filter(Boolean);
     const add = picked("REMEMBER:"), drop = picked("FORGET:");
     const answer = lines.filter(l => !/^\s*(REMEMBER|FORGET|WEAK|TIP):/.test(l)).join("\n").trim();
-    if (add.length || drop.length) await updateMemory(add, drop);
+    if (add.length || drop.length) updateMemory(add, drop).catch(() => {});
     const idea = picked("WEAK:")[0];
     if (idea && !answer.startsWith("DO: ")) {
       ADI.idea = { file: "features.js", change: idea };
       setTimeout(() => show("I was weak there. I can upgrade myself: " + idea + "\nSay yes and I will write the code for you to approve."), 0);
     }
-    const action = answer.match(/^DO: (edit|upgrade|create|remember|forget|search|chance) (.+)$/);
+    const action = answer.match(/^DO: (edit|upgrade|create|remember|forget|search|chance|build) (.+)$/);
     if (!action) return answer ? ADI.say(answer) : undefined;
     const [, verb, detail] = action;
     // never plan code changes unless the message actually asks for one
-    if (["edit", "upgrade", "create"].includes(verb) && !/\b(add|create|build|change|edit|upgrade|update|remove|feature|file|theme|colou?r|yes|ya)\b/i.test(text)) {
+    if (["edit", "upgrade", "create", "build"].includes(verb) && !/\b(add|create|build|change|edit|upgrade|update|remove|feature|file|theme|colou?r|yes|ya)\b/i.test(text)) {
       return ADI.say(await askAI("Answer directly in plain text. Do not plan or change any code.\nChat so far:\n" + past.join("\n") + "\nUser: " + text));
     }
     if (verb === "search") return await webSearch(detail);
     if (verb === "chance") return rollChance(detail);
     if (verb === "remember" || verb === "forget") return await privateData(verb, detail);
-    const [file, ...change] = verb === "upgrade" ? ["features.js", detail] : detail.split(" ");
+    const [file, ...change] = verb === "upgrade" ? ["features.js", detail] : verb === "build" ? ["build", detail] : detail.split(" ");
     ADI.idea = { file, change: change.join(" ") };
     const tip = picked("TIP:")[0];
     ADI.say("My plan (" + file + "): " + ADI.idea.change + (tip ? "\n\nIdea to make it better: " + tip : "") + "\n\nSay yes to write the code, or tell me what to change.");
@@ -603,11 +706,39 @@ $("text").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
 $("yes").onclick = () => approve().catch(e => show(e.message));
 $("no").onclick = () => { $("review").hidden = true; show("Rejected. Nothing changed."); };
 
+// Status size slider logic
+const statusSizeInput = $("status-size");
+const sidebarNotes = $("sidebar-notes");
+if (statusSizeInput && sidebarNotes) {
+  statusSizeInput.oninput = () => {
+    sidebarNotes.style.fontSize = statusSizeInput.value + "rem";
+    localStorage.setItem("adi-status-size", statusSizeInput.value);
+  };
+  const savedSize = localStorage.getItem("adi-status-size");
+  if (savedSize) {
+    statusSizeInput.value = savedSize;
+    sidebarNotes.style.fontSize = savedSize + "rem";
+  }
+}
+
+// Status save button logic
+const saveStatusBtn = $("save-status");
+if (saveStatusBtn && sidebarNotes) {
+  saveStatusBtn.onclick = () => {
+    localStorage.setItem("adi-custom-status", sidebarNotes.value);
+    show("Custom status saved locally.");
+  };
+  const savedStatus = localStorage.getItem("adi-custom-status");
+  if (savedStatus !== null) {
+    sidebarNotes.value = savedStatus;
+  }
+}
+
 // Stay logged in on this device until Log out
 const out = document.createElement("button");
 out.textContent = "Log out";
 out.style.cssText = "width:100%;padding:10px;background:#d32f2f;color:#fff;border:0;border-radius:4px;cursor:pointer;";
-out.onclick = () => { localStorage.removeItem("adi-session"); localStorage.removeItem("adi-groq-key"); localStorage.removeItem("adi-search-key"); location.reload(); };
+out.onclick = () => { localStorage.removeItem("adi-session"); localStorage.removeItem("adi-groq-key"); localStorage.removeItem("adi-search-key"); localStorage.removeItem("adi-custom-status"); localStorage.removeItem("adi-status-size"); location.reload(); };
 const finish = done;
 done = message => {
   localStorage.setItem("adi-session", JSON.stringify(keys));
