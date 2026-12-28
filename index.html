@@ -318,7 +318,6 @@ Request: ${request}`);
   pending = { name, code, sha: old.sha, old: old.code, request };
   $("code").textContent = warning + "File: " + name + "\n\n" + code;
   $("review").hidden = false;
-  await approve();
 }
 
 async function listFiles() {
@@ -418,7 +417,6 @@ async function privateData(word, text) {
     pending = { name: "data.txt", box: "adi-private", code: lines.filter(l => !match(l)).join("\n"), sha: file.sha, request: "forget" };
     $("code").textContent = "These private notes will be DELETED:\n\n" + gone.join("\n");
     $("review").hidden = false;
-    await approve();
     return;
   }
   if (word === "mydata") return ADI.say(file.code || "Nothing saved yet.");
@@ -576,7 +574,6 @@ Edits: ${changes}`)).trim();
   $("code").textContent = (added.length ? "WARNING, new website, reject if unsure: " + added.join(", ") + "\n\n" : "")
     + plan.summary + "\n\nFiles: " + Object.keys(files).join(", ") + "\nCheck: " + verdict + "\n\nCode changes:\n" + changes;
   $("review").hidden = false;
-  await approveBuild();
 }
 
 async function commit(tree, message, parent) {
@@ -690,7 +687,7 @@ WEAK: <the skill to build, in one sentence>
     const [file, ...change] = verb === "upgrade" ? ["features.js", detail] : verb === "build" ? ["build", detail] : detail.split(" ");
     ADI.idea = { file, change: change.join(" ") };
     const tip = picked("TIP:")[0];
-    await propose(file, ADI.idea.change + (tip ? " (Tip: " + tip + ")" : ""));
+    ADI.say("My plan (" + file + "): " + ADI.idea.change + (tip ? "\n\nIdea to make it better: " + tip : "") + "\n\nSay yes to write the code, or tell me what to change.");
   } catch (e) {
     show("Something went wrong. " + e.message);
   }
