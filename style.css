@@ -208,3 +208,13 @@ button:active {
     margin: 0 12px 12px 12px;
   }
 }
+
+/* Keep the sidebar at its normal width on laptops */
+@media (min-width: 769px) {
+  html #sidebar {
+    flex: 0 0 260px;
+    width: 260px;
+    min-width: 260px;
+    height: calc(100vh - 24px);
+  }
+}
