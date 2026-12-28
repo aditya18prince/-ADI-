@@ -102,6 +102,7 @@ const repo = location.pathname.split("/")[1];
 const api = (name, box = repo) => `https://api.github.com/repos/${owner}/${box}/contents/${name}`;
 let keys = {}; // unlocked keys stay in memory only
 let pending = null;
+let lastMsgTime = 0;
 
 // Features added later plug in here
 window.ADI = {
@@ -139,19 +140,41 @@ function fillWithTables(box, msg) {
 }
 
 function show(msg, isUser = false) {
+  const targetLog = $("log");
+  const now = Date.now();
+  if (!lastMsgTime || now - lastMsgTime > 600000) {
+    const timeHeader = document.createElement("div");
+    const d = new Date(now);
+    timeHeader.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " — " + d.toLocaleDateString();
+    timeHeader.style.cssText = "text-align:center;font-size:0.75rem;color:#888;margin:8px 0;";
+    targetLog.append(timeHeader);
+  }
+  lastMsgTime = now;
+
+  const wrapper = document.createElement("div");
+  wrapper.style.cssText = "display:flex;flex-direction:column;gap:2px;" + (isUser ? "align-items:flex-end;" : "align-items:flex-start;");
+
   const p = document.createElement("p");
   if (isUser) {
     p.setAttribute("data-sender", "user");
+    p.textContent = msg;
+  } else {
+    fillWithTables(p, msg);
   }
-  if (isUser) p.textContent = msg;
-  else fillWithTables(p, msg);
-  const targetLog = $("log");
-  targetLog.append(p);
+  wrapper.append(p);
+
+  const timeSpan = document.createElement("span");
+  const d = new Date(now);
+  timeSpan.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  timeSpan.style.cssText = "font-size:0.65rem;color:#888;padding:0 4px;";
+  wrapper.append(timeSpan);
+
+  targetLog.append(wrapper);
   if (msg !== "Welcome back." && msg !== "Unlocked.") remember(msg, isUser);
   targetLog.scrollTop = targetLog.scrollHeight;
   if (!keys.gem || $("app").hidden) {
     const msgEl = $("msg");
-    if(msgEl) msgEl.append(p.cloneNode(true));
+    if(msgEl) msgEl.append(wrapper.cloneNode(true));
   }
 }
 
