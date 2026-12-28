@@ -1,22 +1,209 @@
-[hidden] { display: none !important; }
-:root { color-scheme: dark; }
-html body { display: flex; flex-direction: row; max-width: none; width: 100%; height: 100vh; min-height: 0; margin: 0; padding: 0; overflow: hidden; background: linear-gradient(135deg, rgba(40, 82, 122, 0.85), rgba(27, 59, 111, 0.85)), url('https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=2000&q=80') no-repeat center center fixed; background-size: cover; color: #ffffff; }
-html #sidebar { overflow-y: auto; flex-shrink: 0; padding-bottom: 80px; }
-html #main-container { flex: 1; min-width: 0; height: 100vh; }
-html #lock { display: flex; flex-direction: column; width: 90%; max-width: 400px; margin: auto; padding: 30px; }
-html #app { flex: 1; min-height: 0; }
-#log p { white-space: pre-wrap; }
-input, button { font: inherit; }
-#adi-banner { top: 20px; bottom: auto !important; }
-@media (max-width: 768px) {
-  html body { flex-direction: column; }
-  html #sidebar { width: 100%; max-height: 35vh; }
-  html #main-container { height: auto; min-height: 0; }
+[hidden] { 
+  display: none !important; 
+}
+
+:root { 
+  color-scheme: dark;
+  --bg-primary: #070d19;
+  --bg-glass: rgba(13, 24, 44, 0.65);
+  --bg-glass-hover: rgba(20, 38, 68, 0.75);
+  --bg-glass-active: rgba(28, 54, 96, 0.85);
+  --border-glow: rgba(56, 189, 248, 0.35);
+  --border-glow-intense: rgba(56, 189, 248, 0.75);
+  --holo-cyan: #38bdf8;
+  --holo-blue: #2563eb;
+  --holo-glow: 0 0 15px rgba(56, 189, 248, 0.35), inset 0 0 12px rgba(56, 189, 248, 0.15);
+  --holo-glow-hover: 0 0 24px rgba(56, 189, 248, 0.6), inset 0 0 18px rgba(56, 189, 248, 0.25);
+  --text-primary: #f0f6fc;
+  --text-secondary: #94a3b8;
+  --font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html body { 
+  display: flex; 
+  flex-direction: row; 
+  max-width: none; 
+  width: 100%; 
+  height: 100vh; 
+  min-height: 0; 
+  margin: 0; 
+  padding: 0; 
+  overflow: hidden; 
+  font-family: var(--font-stack);
+  background: 
+    radial-gradient(circle at 15% 20%, rgba(56, 189, 248, 0.12), transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(37, 99, 235, 0.15), transparent 50%),
+    linear-gradient(135deg, rgba(6, 13, 26, 0.94), rgba(10, 25, 47, 0.92)), 
+    url('https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=2000&q=80') no-repeat center center fixed; 
+  background-size: cover; 
+  color: var(--text-primary); 
 }
 
 #sidebar, #main-container {
-  border: 1px solid #00ffff !important;
-  box-shadow: 0 0 16px #00ffff !important;
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(8px);
+  background: var(--bg-glass);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--border-glow) !important;
+  box-shadow: var(--holo-glow) !important;
+  transition: border-color 0.4s ease, box-shadow 0.4s ease;
+  position: relative;
+}
+
+#sidebar::before, #main-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.8), transparent);
+  pointer-events: none;
+}
+
+#sidebar:hover, #main-container:hover {
+  border-color: rgba(56, 189, 248, 0.5) !important;
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.25), inset 0 0 15px rgba(56, 189, 248, 0.1) !important;
+}
+
+html #sidebar { 
+  overflow-y: auto; 
+  flex-shrink: 0; 
+  padding-bottom: 80px; 
+  margin: 12px 6px 12px 12px;
+  border-radius: var(--radius-md);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-glow) transparent;
+}
+
+html #sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+html #sidebar::-webkit-scrollbar-thumb {
+  background: var(--border-glow);
+  border-radius: 4px;
+}
+
+html #sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html #main-container { 
+  flex: 1; 
+  min-width: 0; 
+  height: calc(100vh - 24px); 
+  margin: 12px 12px 12px 6px;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+html #app { 
+  flex: 1; 
+  min-height: 0; 
+  display: flex;
+  flex-direction: column;
+}
+
+html #lock { 
+  display: flex; 
+  flex-direction: column; 
+  width: 90%; 
+  max-width: 420px; 
+  margin: auto; 
+  padding: 36px; 
+  background: rgba(13, 24, 44, 0.8);
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  border: 1px solid var(--border-glow);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), var(--holo-glow);
+  animation: lockFloat 6s ease-in-out infinite alternate;
+}
+
+@keyframes lockFloat {
+  0% { transform: translateY(0px); }
+  100% { transform: translateY(-6px); }
+}
+
+#log p { 
+  white-space: pre-wrap; 
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+input, button { 
+  font: inherit; 
+  border-radius: var(--radius-sm);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+input {
+  background: rgba(8, 17, 34, 0.7);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: var(--text-primary);
+  padding: 10px 14px;
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--holo-cyan);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.4), inset 0 0 6px rgba(56, 189, 248, 0.2);
+}
+
+button {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.45), rgba(56, 189, 248, 0.3));
+  border: 1px solid var(--border-glow);
+  color: var(--text-primary);
+  padding: 10px 18px;
+  cursor: pointer;
+  text-shadow: 0 0 6px rgba(56, 189, 248, 0.5);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+button:hover {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.7), rgba(56, 189, 248, 0.55));
+  border-color: var(--border-glow-intense);
+  box-shadow: var(--holo-glow-hover);
+  transform: translateY(-1px);
+}
+
+button:active {
+  transform: translateY(1px);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+}
+
+#adi-banner { 
+  top: 20px; 
+  bottom: auto !important; 
+  backdrop-filter: blur(12px);
+  border-radius: var(--radius-sm);
+}
+
+@media (max-width: 768px) {
+  html body { 
+    flex-direction: column; 
+    overflow-y: auto;
+  }
+  
+  html #sidebar { 
+    width: calc(100% - 24px); 
+    max-height: 35vh; 
+    margin: 12px;
+  }
+  
+  html #main-container { 
+    width: calc(100% - 24px); 
+    height: auto; 
+    min-height: 0; 
+    margin: 0 12px 12px 12px;
+  }
 }
